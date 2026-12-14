@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Download, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { Download, Layers, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import AddTransactionModal from '@/components/transactions/AddTransactionModal'
+import ConsolidateModal from '@/components/transactions/ConsolidateModal'
 import { fetchTransactions, deleteTransaction, type ApiTransaction } from '@/api/transactions'
 import { fetchAccounts, type ApiAccount } from '@/api/accounts'
 import { fmt } from '@/utils/format'
+import {
+  groupedDatesLabel,
+  isGroupedTransaction,
+  transactionOccurrences,
+} from '@/utils/transactionOccurrences'
 import type { ShowToast } from '@/types'
 
 type TxFilter = 'all' | 'income' | 'expense' | 'transfer'
@@ -65,6 +71,7 @@ export default function TransactionsScreen({ showToast }: { showToast: ShowToast
 
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<ApiTransaction | null>(null)
+  const [consolidateOpen, setConsolidateOpen] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -140,10 +147,14 @@ export default function TransactionsScreen({ showToast }: { showToast: ShowToast
   }
 
   const handleDelete = async (t: ApiTransaction) => {
-    if (!window.confirm(`¿Eliminar el movimiento "${t.description}"? Esta acción no se puede deshacer.`)) return
+    const grouped = isGroupedTransaction(t)
+    const message = grouped
+      ? `Este movimiento agrupa ${transactionOccurrences(t).length} fechas del mes (${groupedDatesLabel(t)}). ¿Eliminarlo completo? Esta acción no se puede deshacer.`
+      : `¿Eliminar el movimiento "${t.description}"? Esta acción no se puede deshacer.`
+    if (!window.confirm(message)) return
     try {
       await deleteTransaction(t.id)
-      showToast('Movimiento eliminado', 'success')
+      showToast(grouped ? 'Movimiento agrupado eliminado' : 'Movimiento eliminado', 'success')
       await load()
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Error al eliminar', 'error')
@@ -189,13 +200,23 @@ export default function TransactionsScreen({ showToast }: { showToast: ShowToast
     <div className="flex flex-col gap-5 pb-6">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-bold">Transacciones</h2>
-        <button
-          onClick={exportCSV}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium"
-          style={{ background: 'var(--input-bg)', color: 'var(--text-2)' }}
-        >
-          <Download size={14} /> CSV
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setConsolidateOpen(true)}
+            disabled={txs.length < 2}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium disabled:opacity-40"
+            style={{ background: 'rgba(124,58,237,0.14)', color: '#775aec', border: '1px solid rgba(124,58,237,0.25)' }}
+          >
+            <Layers size={14} /> Consolidar
+          </button>
+          <button
+            onClick={exportCSV}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium"
+            style={{ background: 'var(--input-bg)', color: 'var(--text-2)' }}
+          >
+            <Download size={14} /> CSV
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2 items-center">
@@ -205,7 +226,7 @@ export default function TransactionsScreen({ showToast }: { showToast: ShowToast
               key={f}
               onClick={() => setFilter(f)}
               className="px-4 py-2 rounded-xl text-xs font-medium transition-all"
-              style={filter === f ? { background: 'linear-gradient(135deg,#7C3AED,#5B21B6)', color: 'var(--text-1)' } : { background: 'var(--input-bg)', color: 'var(--text-2)' }}
+              style={filter === f ? { background: 'linear-gradient(135deg,#7C3AED,#5B21B6)', color: '#FFFFFF' } : { background: 'var(--input-bg)', color: 'var(--text-2)' }}
             >
               {filterLabels[f]}
             </button>
@@ -323,6 +344,16 @@ export default function TransactionsScreen({ showToast }: { showToast: ShowToast
                     <span className="text-xs sm:hidden" style={{ color: 'var(--text-3)' }}>{fmtDate(t.date)}</span>
                     <span className="text-xs sm:hidden" style={{ color: 'var(--text-3)' }}>{t.category ?? 'Sin categoría'}</span>
                     <BudgetChip budgetType={t.budget_type} />
+                    {isGroupedTransaction(t) && (
+                      <span
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium leading-none"
+                        style={{ background: 'rgba(124,58,237,0.16)', color: '#A78BFA' }}
+                        title={`Movimiento agrupado · Fechas: ${groupedDatesLabel(t)}`}
+                      >
+                        <Layers size={10} />
+                        {transactionOccurrences(t).length}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <span className="hidden sm:block text-xs" style={{ color: 'var(--text-2)' }}>{t.category ?? '—'}</span>
@@ -419,9 +450,27 @@ export default function TransactionsScreen({ showToast }: { showToast: ShowToast
         open={modalOpen}
         transaction={editing}
         onClose={closeModal}
-        onAdd={() => {
-          showToast(editing ? 'Movimiento actualizado' : 'Movimiento registrado', 'success')
+        onAdd={(result) => {
+          if (result?.merged) {
+            showToast(
+              `Movimiento sumado al grupo del mes · ${result.grouped ?? 2} movimientos`,
+              'success',
+            )
+          } else {
+            showToast(editing ? 'Movimiento actualizado' : 'Movimiento registrado', 'success')
+          }
           load()
+        }}
+      />
+
+      <ConsolidateModal
+        open={consolidateOpen}
+        txns={txs}
+        accounts={accs}
+        onClose={() => setConsolidateOpen(false)}
+        onDone={async () => {
+          await load()
+          showToast('Movimientos consolidados correctamente', 'success')
         }}
       />
     </div>

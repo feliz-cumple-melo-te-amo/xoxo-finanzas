@@ -1,4 +1,4 @@
-import { getToken } from './auth'
+import { getToken, handleUnauthorized } from './auth'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'
 
@@ -21,6 +21,7 @@ async function request<T>(
 
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
+    handleUnauthorized(res.status)
     throw new Error(data.error || 'Ocurrió un error, intenta de nuevo')
   }
   return data as T
@@ -29,6 +30,9 @@ async function request<T>(
 export interface PublicUser {
   id: number
   username: string
+  name?: string
+  email?: string | null
+  avatar_url?: string | null
 }
 
 export interface FriendshipView {

@@ -1,4 +1,4 @@
-import { getToken } from './auth'
+import { getToken, handleUnauthorized } from './auth'
 
 export interface ApiDebt {
   id: number
@@ -52,6 +52,7 @@ async function request<T>(
 
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
+    handleUnauthorized(res.status)
     throw new Error(data.error || 'Ocurrió un error, intenta de nuevo')
   }
   return data as T

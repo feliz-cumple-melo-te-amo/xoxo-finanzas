@@ -19,8 +19,11 @@ import { PeerLoanPayment } from '../models/PeerLoanPayment';
 import { SharedGoal } from '../models/SharedGoal';
 import { SharedGoalContribution } from '../models/SharedGoalContribution';
 import { ActivityLog } from '../models/ActivityLog';
+import { FixedExpense } from '../models/FixedExpense';
 import { TermsAndPasswordReset1724812800000 } from '../migrations/1724812800000-TermsAndPasswordReset';
 import { SharedFinance1730500000000 } from '../migrations/1730500000000-SharedFinance';
+import { ProfileAndFixedExpenses1730600000000 } from '../migrations/1730600000000-ProfileAndFixedExpenses';
+import { AutoConsolidateTransactions1730700000000 } from '../migrations/1730700000000-AutoConsolidateTransactions';
 
 const entities = [
   Account,
@@ -43,14 +46,22 @@ const entities = [
   SharedGoal,
   SharedGoalContribution,
   ActivityLog,
+  FixedExpense,
 ];
 
 // Imported explicitly instead of using a glob so they are also registered in
 // Vercel's bundled serverless function, where `src/migrations/*.ts` does not
-// exist at runtime. Both migrations are idempotent (`IF NOT EXISTS`) and are
+// exist at runtime. All migrations are idempotent (`IF NOT EXISTS`) and are
 // executed automatically on the first connection so production schemas created
-// from an older `supabase/schema.sql` get the shared-finance tables (BUG-04).
-const migrations = [TermsAndPasswordReset1724812800000, SharedFinance1730500000000];
+// from an older `supabase/schema.sql` get the shared-finance tables (BUG-04),
+// the profile avatar, the fixed-expense buttons and the automatic grouping
+// columns.
+const migrations = [
+  TermsAndPasswordReset1724812800000,
+  SharedFinance1730500000000,
+  ProfileAndFixedExpenses1730600000000,
+  AutoConsolidateTransactions1730700000000,
+];
 
 const databaseUrl = process.env.DATABASE_URL;
 const isSupabase = databaseUrl?.includes('supabase.co') ?? false;

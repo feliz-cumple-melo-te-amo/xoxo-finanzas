@@ -143,6 +143,51 @@ describe("PUT /api/v1/settings", () => {
     expect(res.status).toBe(400);
     expect(res.body.error).toBe("Ingreso mensual inválido");
   });
+
+  it("stores and clears the profile avatar (FEAT-03)", async () => {
+    const avatar = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB";
+    const user = { ...baseUser(), save: vi.fn() };
+    const userRepo = {
+      findOne: vi.fn().mockResolvedValue(user),
+      save: vi.fn().mockResolvedValue(user),
+    };
+    getRepository.mockReturnValue(userRepo as never);
+
+    const app = buildApp(settingsRouter);
+    const saved = await request(app)
+      .put("/")
+      .set("Authorization", `Bearer ${makeToken()}`)
+      .send({ avatar_url: avatar });
+
+    expect(saved.status).toBe(200);
+    expect(saved.body.avatar_url).toBe(avatar);
+    expect(user.avatar_url).toBe(avatar);
+
+    const cleared = await request(app)
+      .put("/")
+      .set("Authorization", `Bearer ${makeToken()}`)
+      .send({ avatar_url: null });
+
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.avatar_url).toBeNull();
+  });
+
+  it("rejects an invalid avatar format", async () => {
+    const user = { ...baseUser(), save: vi.fn() };
+    const userRepo = {
+      findOne: vi.fn().mockResolvedValue(user),
+      save: vi.fn().mockResolvedValue(user),
+    };
+    getRepository.mockReturnValue(userRepo as never);
+
+    const app = buildApp(settingsRouter);
+    const res = await request(app)
+      .put("/")
+      .set("Authorization", `Bearer ${makeToken()}`)
+      .send({ avatar_url: "javascript:alert(1)" });
+
+    expect(res.status).toBe(400);
+  });
 });
 
 describe("PUT /api/v1/settings/password", () => {

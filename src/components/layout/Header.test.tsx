@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest"
 import { render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import Header from "./Header"
 import type { NotificationsController } from "@/hooks/useNotifications"
 
@@ -36,5 +37,37 @@ describe("Header", () => {
     expect(style).toContain("calc(3.5rem + env(safe-area-inset-top))")
     expect(style).toContain("env(safe-area-inset-left)")
     expect(style).toContain("env(safe-area-inset-right)")
+  })
+
+  it("opens the profile tooltip with account details and actions (FEAT-03)", async () => {
+    const onLogout = vi.fn()
+    const onNavigate = vi.fn()
+    const user = userEvent.setup()
+
+    render(
+      <Header
+        onToggleSidebar={vi.fn()}
+        onOpenMenu={vi.fn()}
+        darkMode
+        onToggleDark={vi.fn()}
+        hideAmounts={false}
+        onToggleHideAmounts={vi.fn()}
+        userName="Ana"
+        userEmail="ana@example.com"
+        notifs={notifs}
+        onNavigate={onNavigate}
+        onLogout={onLogout}
+      />,
+    )
+
+    await user.click(screen.getByRole("button", { name: "Menú de perfil" }))
+
+    expect(screen.getByText("ana@example.com")).toBeInTheDocument()
+    await user.click(screen.getByRole("menuitem", { name: /personalizar perfil/i }))
+    expect(onNavigate).toHaveBeenCalledWith("settings")
+
+    await user.click(screen.getByRole("button", { name: "Menú de perfil" }))
+    await user.click(screen.getByRole("menuitem", { name: /cerrar sesión/i }))
+    expect(onLogout).toHaveBeenCalled()
   })
 })

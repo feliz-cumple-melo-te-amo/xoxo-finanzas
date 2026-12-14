@@ -15,6 +15,7 @@ import { friendsRouter } from './friends';
 import { sharedAccountsRouter } from './sharedAccounts';
 import { peerLoansRouter } from './peerLoans';
 import { sharedGoalsRouter } from './sharedGoals';
+import { fixedExpensesRouter } from './fixedExpenses';
 
 const router = Router();
 
@@ -37,5 +38,6 @@ router.use('/friends', friendsRouter);
 router.use('/shared-accounts', sharedAccountsRouter);
 router.use('/peer-loans', peerLoansRouter);
 router.use('/shared-goals', sharedGoalsRouter);
+router.use('/fixed-expenses', fixedExpensesRouter);
 
 export default router;

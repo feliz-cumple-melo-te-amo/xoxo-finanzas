@@ -5,6 +5,11 @@ import { fetchAccounts, type ApiAccount } from '@/api/accounts'
 import { fetchInstallments, type ApiInstallment } from '@/api/installments'
 import { accountBalance, cardUsed } from '@/utils/accountBalance'
 import { fmt } from '@/utils/format'
+import {
+  groupedDatesLabel,
+  groupedMovementLabel,
+  isGroupedTransaction,
+} from '@/utils/transactionOccurrences'
 
 const CATEGORIES = [
   'Comida', 'Transporte', 'Vivienda', 'Salud', 'Educación',
@@ -36,7 +41,7 @@ const today = () => {
 export default function AddTransactionModal({ open, onClose, onAdd, transaction }: {
   open: boolean
   onClose: () => void
-  onAdd: () => void
+  onAdd: (result?: ApiTransaction) => void
   transaction?: ApiTransaction | null
 }) {
   const editing = !!transaction
@@ -149,12 +154,10 @@ export default function AddTransactionModal({ open, onClose, onAdd, transaction 
         : editing ? transaction?.destination_account_id ?? null : undefined,
     }
     try {
-      if (editing) {
-        await updateTransaction(transaction!.id, payload)
-      } else {
-        await createTransaction(payload)
-      }
-      onAdd()
+      const saved = editing
+        ? await updateTransaction(transaction!.id, payload)
+        : await createTransaction(payload)
+      onAdd(saved)
       onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Ocurrió un error al guardar')
@@ -218,6 +221,33 @@ export default function AddTransactionModal({ open, onClose, onAdd, transaction 
               style={{ background: 'var(--input-bg-select)', border: '1px solid var(--input-border)', color: 'var(--text-1)' }}
             />
           </div>
+
+          {editing && transaction && isGroupedTransaction(transaction) && (
+            <div
+              className="rounded-xl px-3 py-2.5 text-xs"
+              style={{
+                background: 'rgba(124,58,237,0.12)',
+                border: '1px solid rgba(124,58,237,0.3)',
+                color: 'var(--text-2)',
+              }}
+            >
+              <p className="font-medium" style={{ color: '#A78BFA' }}>
+                Movimiento agrupado · {groupedMovementLabel(transaction)}
+              </p>
+              <p className="mt-0.5">Fechas: {groupedDatesLabel(transaction)}.</p>
+              <p className="mt-1" style={{ color: 'var(--text-3)' }}>
+                El monto corresponde al total del grupo: al editarlo, el saldo de la cuenta se ajusta
+                solo por la diferencia.
+              </p>
+            </div>
+          )}
+
+          {!editing && (
+            <p className="text-[11px]" style={{ color: 'var(--text-3)' }}>
+              Si repites este movimiento este mes con la misma cuenta, categoría y clasificación, se
+              sumará a un solo registro con el historial de fechas.
+            </p>
+          )}
 
           {!isTransfer && (
           <div>
@@ -307,6 +337,7 @@ export default function AddTransactionModal({ open, onClose, onAdd, transaction 
             onClick={handleSave}
             disabled={saving || !amount || Number(amount) <= 0 || (!isTransfer && !desc) || (isTransfer && (accountId == null || destAccountId == null))}
             className="btn-primary flex-1 py-3 rounded-xl text-sm font-semibold"
+            style={{ color: "#FFFFFF" }}
           >
             {saving ? 'Guardando…' : editing ? 'Guardar cambios' : 'Guardar'}
           </button>

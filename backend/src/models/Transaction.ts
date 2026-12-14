@@ -3,6 +3,16 @@ import { Account } from './Account';
 import { User } from './User';
 import { TransactionType, BudgetType } from '../types';
 
+/**
+ * One occurrence inside a transaction that groups several movements of the
+ * same month. `amount` is kept so the group total can be reconciled after an
+ * edit without losing the per-movement detail.
+ */
+export interface TransactionOccurrence {
+  date: string;
+  amount: number;
+}
+
 @Entity('transactions')
 export class Transaction {
   @PrimaryGeneratedColumn()
@@ -35,6 +45,14 @@ export class Transaction {
 
   @Column({ type: 'varchar', length: 200, nullable: true })
   notes!: string | null;
+
+  /**
+   * FEAT-04: dates (and amounts) of the movements grouped in this row. Null
+   * for historic rows and for transactions created with automatic grouping
+   * disabled; consumers fall back to `date` + `amount` in that case.
+   */
+  @Column({ name: 'consolidated_dates', type: 'jsonb', nullable: true })
+  consolidated_dates!: TransactionOccurrence[] | null;
 
   @ManyToOne(() => Account, account => account.transactions)
   @JoinColumn({ name: 'account_id' })

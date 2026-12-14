@@ -1,6 +1,6 @@
 {
   "name": "control-gastos",
-  "version": "1.0.0",
+  "version": "2.2.0",
   "private": true,
   "packageManager": "pnpm@10.34.3",
   "scripts": {

@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Car,
+  ChevronLeft,
+  ChevronRight,
   Gamepad2,
   Heart,
   Home,
+  Search,
   Shirt,
   ShoppingBag,
   Tag,
@@ -24,6 +27,13 @@ import {
   type BudgetSummary,
 } from '@/api/budgets'
 import { fmt, fmtSigned } from '@/utils/format'
+import {
+  filterBudgetCategories,
+  formatMonthKey,
+  monthKey,
+  shiftMonthKey,
+  type BudgetTypeFilter,
+} from '@/utils/budgetFilters'
 
 const CATEGORY_META: Record<string, { icon: LucideIcon; color: string }> = {
   Comida: { icon: Utensils, color: '#06D6A0' },
@@ -184,6 +194,57 @@ function CategoryGroup({ group }: { group: BudgetCategoryGroup }) {
   )
 }
 
+const CLASSIFICATION_OPTIONS: { value: BudgetTypeFilter; label: string }[] = [
+  { value: '', label: 'Todas las clasificaciones' },
+  { value: 'need', label: 'Necesidades' },
+  { value: 'want', label: 'Deseos' },
+  { value: 'save', label: 'Ahorro' },
+  { value: 'none', label: 'No aplica' },
+]
+
+function MonthNavigator({ month, loading, onChange }: {
+  month: string
+  loading: boolean
+  onChange: (month: string) => void
+}) {
+  return (
+    <div
+      className="flex items-center gap-1 px-1.5 py-1 rounded-xl"
+      style={{ background: 'var(--input-bg)', border: '1px solid var(--input-border)' }}
+    >
+      <button
+        onClick={() => onChange(shiftMonthKey(month, -1))}
+        className="p-1.5 rounded-lg hover:bg-white/10"
+        style={{ color: 'var(--text-2)' }}
+        aria-label="Mes anterior"
+      >
+        <ChevronLeft size={15} />
+      </button>
+      <input
+        type="month"
+        value={month}
+        onChange={e => { if (e.target.value) onChange(e.target.value) }}
+        className="bg-transparent text-xs outline-none px-1"
+        style={{ color: 'var(--text-1)' }}
+        aria-label="Mes de presupuesto"
+      />
+      <button
+        onClick={() => onChange(shiftMonthKey(month, 1))}
+        className="p-1.5 rounded-lg hover:bg-white/10"
+        style={{ color: 'var(--text-2)' }}
+        aria-label="Mes siguiente"
+      >
+        <ChevronRight size={15} />
+      </button>
+      {loading && (
+        <span className="text-[11px] pr-1" style={{ color: 'var(--text-3)' }}>
+          …
+        </span>
+      )}
+    </div>
+  )
+}
+
 export default function BudgetsScreen() {
   const [summary, setSummary] = useState<BudgetSummary | null>(null)
   const [loading, setLoading] = useState(true)
@@ -191,21 +252,55 @@ export default function BudgetsScreen() {
   const [incomeDraft, setIncomeDraft] = useState('')
   const [savingKey, setSavingKey] = useState<string | null>(null)
 
+  const [month, setMonth] = useState(() => monthKey())
+  const [typeFilter, setTypeFilter] = useState<BudgetTypeFilter>('')
+  const [search, setSearch] = useState('')
+  const [onlyWithSpent, setOnlyWithSpent] = useState(false)
+  const requestRef = useRef(0)
+
   const load = useCallback(async () => {
+    const request = ++requestRef.current
     try {
       setLoading(true)
-      const data = await fetchBudgetSummary()
+      // Drop data from another month so edits can't be applied to the wrong
+      // period while the new summary is loading.
+      setSummary(prev => (prev && prev.month.slice(0, 7) !== month ? null : prev))
+      const data = await fetchBudgetSummary(month)
+      if (request !== requestRef.current) return
       setSummary(data)
       setIncomeDraft(String(data.theoreticalIncome))
       setError(null)
     } catch (e) {
+      if (request !== requestRef.current) return
       setError(e instanceof Error ? e.message : 'Error al cargar presupuestos')
     } finally {
-      setLoading(false)
+      if (request === requestRef.current) setLoading(false)
     }
-  }, [])
+  }, [month])
 
   useEffect(() => { load() }, [load])
+
+  const visibleCategories = useMemo(
+    () =>
+      summary
+        ? filterBudgetCategories(
+            summary.categories,
+            { type: typeFilter, search, onlyWithSpent },
+            summary.totalSpent,
+          )
+        : [],
+    [summary, typeFilter, search, onlyWithSpent],
+  )
+
+  const hasCategoryFilters = typeFilter !== '' || search.trim() !== '' || onlyWithSpent
+  const isCurrentMonth = month === monthKey()
+  const monthLabel = formatMonthKey(month)
+
+  const clearCategoryFilters = () => {
+    setTypeFilter('')
+    setSearch('')
+    setOnlyWithSpent(false)
+  }
 
   const saveIncome = async () => {
     const n = Number(incomeDraft) || 0
@@ -238,10 +333,36 @@ export default function BudgetsScreen() {
     }
   }
 
+  const header = (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-bold">Presupuestos</h2>
+        <div className="flex items-center gap-2">
+          {error ? <span className="text-xs" style={{ color: '#EF4444' }}>{error}</span> : null}
+          <MonthNavigator
+            month={month}
+            loading={loading}
+            onChange={setMonth}
+          />
+        </div>
+      </div>
+
+      {!isCurrentMonth && (
+        <button
+          onClick={() => setMonth(monthKey())}
+          className="self-start text-xs font-medium px-3 py-1.5 rounded-lg transition-colors hover:bg-white/10"
+          style={{ background: 'var(--input-bg)', color: 'var(--text-2)' }}
+        >
+          Volver al mes actual
+        </button>
+      )}
+    </>
+  )
+
   if (loading && !summary) {
     return (
       <div className="flex flex-col gap-5 pb-6">
-        <h2 className="text-xl font-bold">Presupuestos</h2>
+        {header}
         <div className="glass rounded-2xl p-6 text-sm" style={{ border: '1px solid var(--glass-border)', color: 'var(--text-3)' }}>
           Cargando presupuestos…
         </div>
@@ -252,8 +373,8 @@ export default function BudgetsScreen() {
   if (!summary) {
     return (
       <div className="flex flex-col gap-5 pb-6">
-        <h2 className="text-xl font-bold">Presupuestos</h2>
-        <div className="glass rounded-2xl p-6 text-sm" style={{ border: '1px solid var(--glass-border)', color: '#EF4444' }}>
+        {header}
+        <div className="glass rounded-2xl p-6 text-sm" style={{ border: '1px solid var(--glass-border)' }}>
           {error || 'No se pudieron cargar los presupuestos'}
         </div>
       </div>
@@ -262,15 +383,12 @@ export default function BudgetsScreen() {
 
   return (
     <div className="flex flex-col gap-5 pb-6">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold">Presupuestos</h2>
-        {error ? <span className="text-xs" style={{ color: '#EF4444' }}>{error}</span> : null}
-      </div>
+      {header}
 
       <div className="glass rounded-2xl p-5" style={{ border: '1px solid var(--glass-border)' }}>
         <div className="flex items-center justify-between mb-1">
           <h3 className="text-base font-semibold">Regla 50/30/20</h3>
-          <span className="text-xs" style={{ color: 'var(--text-3)' }}>{summary.monthLabel}</span>
+          <span className="text-xs" style={{ color: 'var(--text-3)' }}>{monthLabel}</span>
         </div>
         <p className="text-xs mb-4" style={{ color: 'var(--text-3)' }}>
           Basado en ingresos mensuales de{' '}
@@ -293,7 +411,7 @@ export default function BudgetsScreen() {
         <div className="flex items-center gap-2 mb-4 p-3 rounded-xl" style={{ background: 'rgba(6,214,160,0.08)', border: '1px solid rgba(6,214,160,0.15)' }}>
           <Wallet size={15} style={{ color: '#06D6A0' }} />
           <span className="text-xs font-medium" style={{ color: '#06D6A0' }}>
-            Ingreso real del mes ({summary.monthLabel}): <span className="font-mono font-bold">{fmt(summary.realIncome)}</span>
+            Ingreso real del mes ({monthLabel}): <span className="font-mono font-bold">{fmt(summary.realIncome)}</span>
             {savingKey === 'income' ? ' · guardando…' : ''}
           </span>
         </div>
@@ -305,16 +423,71 @@ export default function BudgetsScreen() {
       <div className="glass rounded-2xl p-5" style={{ border: '1px solid var(--glass-border)' }}>
         <h3 className="text-base font-semibold mb-1">Por Categoría</h3>
         <p className="text-xs mb-4" style={{ color: 'var(--text-3)' }}>
-          Movimientos del mes ({summary.monthLabel}): <span className="font-mono" style={{ color: 'var(--text-1)' }}>{fmt(summary.totalSpent)}</span>, clasificado por Necesidad, Deseo, Ahorro o No aplica.
+          Movimientos del mes ({monthLabel}): <span className="font-mono" style={{ color: 'var(--text-1)' }}>{fmt(summary.totalSpent)}</span>, clasificado por Necesidad, Deseo, Ahorro o No aplica.
         </p>
-        {summary.categories.map(g => (
+
+        <div className="flex flex-wrap gap-2 items-center mb-5">
+          <select
+            value={typeFilter}
+            onChange={e => setTypeFilter(e.target.value as BudgetTypeFilter)}
+            className="px-3 py-2 rounded-xl text-xs"
+            style={{ background: 'var(--input-bg-select)', border: '1px solid var(--input-border)', color: 'var(--text-2)' }}
+            aria-label="Filtrar por clasificación"
+          >
+            {CLASSIFICATION_OPTIONS.map(opt => (
+              <option key={opt.value || 'all'} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+
+          <div
+            className="flex items-center gap-2 px-3 py-2 rounded-xl flex-1 min-w-[160px]"
+            style={{ background: 'var(--input-bg)', border: '1px solid var(--input-border)' }}
+          >
+            <Search size={14} style={{ color: 'var(--text-3)' }} />
+            <input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Buscar categoría…"
+              className="bg-transparent w-full text-xs outline-none"
+              style={{ color: 'var(--text-1)' }}
+              aria-label="Buscar categoría"
+            />
+          </div>
+
+          <button
+            onClick={() => setOnlyWithSpent(v => !v)}
+            className="px-3 py-2 rounded-xl text-xs font-medium transition-all"
+            style={onlyWithSpent
+              ? { background: 'linear-gradient(135deg,#7C3AED,#5B21B6)', color: '#FFFFFF' }
+              : { background: 'var(--input-bg)', color: 'var(--text-2)' }}
+            aria-pressed={onlyWithSpent}
+          >
+            Solo con gastos
+          </button>
+
+          {hasCategoryFilters && (
+            <button
+              onClick={clearCategoryFilters}
+              className="px-3 py-2 rounded-xl text-xs font-medium"
+              style={{ background: 'rgba(239,68,68,0.08)', color: '#F87171', border: '1px solid rgba(239,68,68,0.2)' }}
+            >
+              Limpiar
+            </button>
+          )}
+        </div>
+
+        {visibleCategories.map(g => (
           <CategoryGroup key={g.budgetType ?? 'none'} group={g} />
         ))}
-        {summary.totalSpent <= 0 && (
+        {summary.totalSpent <= 0 ? (
           <p className="text-xs" style={{ color: 'var(--text-3)' }}>
             No hay movimientos este mes. Al registrar movimientos clasifícalos como necesidad, deseo, ahorro o ninguno.
           </p>
-        )}
+        ) : visibleCategories.length === 0 ? (
+          <p className="text-xs" style={{ color: 'var(--text-3)' }}>
+            Ninguna categoría coincide con los filtros seleccionados.
+          </p>
+        ) : null}
       </div>
     </div>
   )

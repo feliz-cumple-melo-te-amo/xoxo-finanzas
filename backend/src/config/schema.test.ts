@@ -31,4 +31,14 @@ describe("supabase/schema.sql", () => {
     expect(schema).toContain("accepted_terms");
     expect(schema).toContain("CREATE TABLE IF NOT EXISTS public.password_reset_tokens");
   });
+
+  it("includes the profile and fixed-expense additions (FEAT-03/FEAT-05)", () => {
+    expect(schema).toContain("avatar_url");
+    expect(schema).toContain("CREATE TABLE IF NOT EXISTS public.fixed_expenses");
+  });
+
+  it("includes the automatic-grouping columns (FEAT-04)", () => {
+    expect(schema).toContain("auto_consolidate_transactions");
+    expect(schema).toContain("consolidated_dates jsonb");
+  });
 });

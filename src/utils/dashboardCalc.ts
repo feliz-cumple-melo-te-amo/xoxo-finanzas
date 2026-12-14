@@ -6,7 +6,7 @@ import type { ApiDebt } from "@/api/debts"
 import type { ApiReceivable } from "@/api/receivables"
 import type { ApiRecurring } from "@/api/recurring"
 import type { ApiGoal } from "@/api/goals"
-import { accountBalance, cardUsed } from "./accountBalance"
+import { accountBalance, cardUsed, isMsiTransaction, msiOutstanding } from "./accountBalance"
 
 export const REAL_NOTE = "Rendimiento real mensual"
 
@@ -76,6 +76,15 @@ export interface CashFlowPoint {
   month: string
   ingresos: number
   gastos: number
+}
+
+export interface AccountActivityPoint {
+  accountId: number
+  account: string
+  movimientos: number
+  ingresos: number
+  gastos: number
+  flujo: number
 }
 
 export interface DonutDatum {
@@ -375,6 +384,80 @@ export function cashFlowRange(
   return result
 }
 
+/**
+ * FEAT-06: account activity inside the selected cash-flow window. Counts every
+ * movement touching the account (origin or destination) and nets the money that
+ * entered/left, so the user can see which accounts concentrate the activity.
+ */
+export function cashFlowByAccount(
+  txns: ApiTransaction[],
+  accounts: ApiAccount[],
+  anchor: MonthRef,
+  months: number,
+): AccountActivityPoint[] {
+  const startRef = addMonths(anchor, -(months - 1))
+  const fromPrefix = monthPrefix(startRef)
+  const toPrefix = monthPrefix(anchor)
+  const byId = new Map<number, AccountActivityPoint>()
+
+  for (const account of accounts) {
+    byId.set(account.id, {
+      accountId: account.id,
+      account: account.name,
+      movimientos: 0,
+      ingresos: 0,
+      gastos: 0,
+      flujo: 0,
+    })
+  }
+
+  for (const t of txns) {
+    if (!t.date) continue
+    const prefix = t.date.slice(0, 7)
+    if (prefix < fromPrefix || prefix > toPrefix) continue
+    const amount = Number(t.amount) || 0
+    const originId = t.account_id != null ? Number(t.account_id) : null
+    const destinationId =
+      t.destination_account_id != null ? Number(t.destination_account_id) : null
+
+    if (originId != null) {
+      const row = byId.get(originId)
+      if (row) {
+        row.movimientos += 1
+        if (t.type === "expense" || t.type === "debt_payment") {
+          row.gastos += amount
+          row.flujo -= amount
+        } else if (t.type === "income" || t.type === "receivable") {
+          row.ingresos += amount
+          row.flujo += amount
+        } else if (t.type === "transfer") {
+          row.gastos += amount
+          row.flujo -= amount
+        }
+      }
+    }
+
+    if (destinationId != null) {
+      const row = byId.get(destinationId)
+      if (row) {
+        row.movimientos += 1
+        row.ingresos += amount
+        row.flujo += amount
+      }
+    }
+  }
+
+  return [...byId.values()]
+    .filter((row) => row.movimientos > 0)
+    .map((row) => ({
+      ...row,
+      ingresos: Math.round(row.ingresos * 100) / 100,
+      gastos: Math.round(row.gastos * 100) / 100,
+      flujo: Math.round(row.flujo * 100) / 100,
+    }))
+    .sort((a, b) => b.movimientos - a.movimientos || a.account.localeCompare(b.account))
+}
+
 export function interestChartDataRange(
   txns: ApiTransaction[],
   anchor: MonthRef,
@@ -577,6 +660,10 @@ export function assetDistribution(
  * Returns the date of the oldest charge on a credit card that is still
  * outstanding, applying payments FIFO (payments cover the oldest charges
  * first). Returns null when everything has been paid off.
+ *
+ * MSI transactions are ignored here: they are billed as a monthly plan and are
+ * handled separately by `msiPaymentDueDates`, so their purchase charge must not
+ * pin the whole card to an old statement forever.
  */
 function oldestOutstandingDate(
   txns: ApiTransaction[],
@@ -586,6 +673,7 @@ function oldestOutstandingDate(
   const payments: { date: Date; amount: number }[] = []
   for (const t of txns) {
     if (!t.date) continue
+    if (isMsiTransaction(t)) continue
     const d = toDay(t.date)
     if (t.account_id === accountId) {
       if (t.type === "expense" || t.type === "transfer")
@@ -618,6 +706,45 @@ function oldestOutstandingDate(
   return null
 }
 
+const addMonthsToDate = (date: Date, months: number): Date =>
+  dayOfMonthDate(date.getFullYear(), date.getMonth() + months, date.getDate())
+
+/**
+ * Payment due dates still pending for the MSI plans of a card.
+ *
+ * Each plan is billed once per month. The first installment belongs to the
+ * statement that closes on the first cutoff on/after `start_date`; every paid
+ * month moves the next pending payment one month forward. This keeps the
+ * reminder alive while the plan has months left, even if the card had no other
+ * charges in the current period.
+ */
+function msiPaymentDueDates(
+  installments: ApiInstallment[],
+  accountId: number,
+  cutoffDay: number,
+  dueDay: number,
+  today: Date,
+): Date[] {
+  const todayDay = toDay(today)
+  return installments
+    .filter(
+      (i) =>
+        i.account_id === accountId &&
+        i.status === "active" &&
+        Number(i.months_paid) < Number(i.months_total),
+    )
+    .map((i) => {
+      const hasStart = Boolean(i.start_date)
+      const anchor = hasStart ? toDay(i.start_date as string) : todayDay
+      const firstCutoff = nextCutoffOnOrAfter(anchor, cutoffDay)
+      const firstDue = paymentDueForCutoff(firstCutoff, cutoffDay, dueDay)
+      // Without a start date we cannot know how many months have elapsed, so
+      // fall back to the upcoming statement instead of jumping months ahead.
+      const monthsPaid = hasStart ? Math.max(0, Number(i.months_paid) || 0) : 0
+      return addMonthsToDate(firstDue, monthsPaid)
+    })
+}
+
 export function creditReminders(
   accounts: ApiAccount[],
   txns: ApiTransaction[],
@@ -637,26 +764,32 @@ export function creditReminders(
     const cutoffDay = a.cutoff_day ?? a.payment_due_day
     const dueDay = a.payment_due_day
 
-    // The oldest charge that hasn't been paid off defines the billing cycle
-    // the outstanding balance belongs to.
+    // Candidate due dates: the cycle of the oldest unpaid regular charge and
+    // the next pending month of every active MSI plan. We remind about the
+    // nearest one, so a card with fresh charges but an older MSI payment still
+    // gets its reminder.
+    const dueDates: Date[] = []
+
     const oldestDate = oldestOutstandingDate(txns, a.id)
-    const refDate = oldestDate ?? todayDay
+    if (oldestDate) {
+      const cutoff = nextCutoffOnOrAfter(oldestDate, cutoffDay)
+      dueDates.push(paymentDueForCutoff(cutoff, cutoffDay, dueDay))
+    }
 
-    const cutoff = nextCutoffOnOrAfter(refDate, cutoffDay)
-    const due = paymentDueForCutoff(cutoff, cutoffDay, dueDay)
+    if (msiOutstanding(installments, a.id) > 0) {
+      dueDates.push(
+        ...msiPaymentDueDates(installments, a.id, cutoffDay, dueDay, todayDay),
+      )
+    }
 
-    // paid when a transfer to the card (or debt_payment on it) exists after the cycle cutoff
-    const paidThisCycle = txns.some((t) => {
-      if (!t.date) return false
-      const td = toDay(t.date)
-      if (td < cutoff) return false
-      const isPay =
-        (t.destination_account_id === a.id && t.type === "transfer") ||
-        (t.account_id === a.id && t.type === "debt_payment")
-      return isPay
-    })
-    if (paidThisCycle) continue
+    // Manual balance with no dated charges and no MSI: keep the previous
+    // behaviour of anchoring the reminder to the upcoming statement.
+    if (dueDates.length === 0) {
+      const cutoff = nextCutoffOnOrAfter(todayDay, cutoffDay)
+      dueDates.push(paymentDueForCutoff(cutoff, cutoffDay, dueDay))
+    }
 
+    const due = dueDates.reduce((min, d) => (d.getTime() < min.getTime() ? d : min))
     const days = Math.round((due.getTime() - todayDay.getTime()) / DAY_MS)
     if (days > 3) continue
 

@@ -53,6 +53,7 @@ interface SafeUser {
   accepted_terms: boolean;
   terms_version: string | null;
   accepted_at: Date | null;
+  avatar_url: string | null;
 }
 
 const toSafeUser = (user: User): SafeUser => ({
@@ -62,6 +63,7 @@ const toSafeUser = (user: User): SafeUser => ({
   accepted_terms: user.accepted_terms,
   terms_version: user.terms_version,
   accepted_at: user.accepted_at,
+  avatar_url: user.avatar_url ?? null,
 });
 
 // POST /api/v1/auth/login

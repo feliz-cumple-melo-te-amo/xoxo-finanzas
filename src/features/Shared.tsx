@@ -219,7 +219,7 @@ function FriendsTab({
             className="flex-1 px-4 py-3 rounded-xl text-sm"
             style={inputStyle}
           />
-          <button onClick={runSearch} disabled={searching} className="btn-primary px-4 py-3 rounded-xl text-sm font-semibold">
+          <button onClick={runSearch} disabled={searching} className="btn-primary px-4 py-3 rounded-xl text-sm font-semibold" style={{ color: "#FFFFFF" }}>
             {searching ? '…' : 'Buscar'}
           </button>
         </div>
@@ -278,16 +278,45 @@ function FriendsTab({
           <p className="text-sm" style={{ color: 'var(--text-3)' }}>Aún no tienes amigos agregados.</p>
         ) : (
           <div className="flex flex-col gap-2">
-            {data.friends.map(f => (
-              <div key={f.friendship_id} className="flex items-center justify-between px-3 py-2 rounded-xl" style={{ background: 'var(--card-subtle)' }}>
-                <span className="text-sm">{f.user.username}</span>
-                <div className="flex gap-1">
-                  <button onClick={() => block(f.friendship_id)} className="p-2 rounded-lg hover:bg-white/10" style={{ color: 'var(--text-3)' }} aria-label="Bloquear">
-                    <Ban size={15} />
-                  </button>
-                  <button onClick={() => remove(f.friendship_id, f.user.username)} className="p-2 rounded-lg hover:bg-white/10" style={{ color: '#F87171' }} aria-label="Eliminar">
-                    <UserMinus size={15} />
-                  </button>
+            {data.friends.map((f, index) => (
+              <div
+                key={f.friendship_id}
+                className="flex items-center gap-3 px-3 py-3 rounded-xl"
+                style={{ background: 'var(--card-subtle)' }}
+              >
+                <span
+                  className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 text-xs font-semibold"
+                  style={{ background: 'var(--input-bg)', color: 'var(--text-3)' }}
+                  aria-label={`Amigo número ${index + 1}`}
+                >
+                  {index + 1}
+                </span>
+                <div
+                  className="relative w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 overflow-hidden text-sm font-semibold"
+                  style={{ background: 'rgba(124,58,237,0.18)', color: 'var(--note-text)' }}
+                >
+                  <span>{f.user.username.slice(0, 1).toUpperCase()}</span>
+                  {f.user.avatar_url ? (
+                    <img
+                      src={f.user.avatar_url}
+                      alt={`Foto de ${f.user.username}`}
+                      className="absolute inset-0 w-full h-full object-cover"
+                      onError={event => {
+                        event.currentTarget.style.visibility = 'hidden'
+                      }}
+                    />
+                  ) : null}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium truncate">
+                    {f.user.name || f.user.username}
+                  </p>
+                  <p className="text-xs truncate" style={{ color: 'var(--text-3)' }}>
+                    @{f.user.username}{f.user.email ? ` · ${f.user.email}` : ''}
+                  </p>
+                  <p className="text-xs mt-1" style={{ color: 'var(--text-2)' }}>
+                    Amigos desde: {shortDate(f.created_at)}
+                  </p>
                 </div>
               </div>
             ))}
@@ -419,7 +448,7 @@ function AccountsTab({
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-semibold">Miembros</h3>
             {canManage && (
-              <button onClick={() => setMemberOpen(true)} className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg" style={{ background: 'rgba(124,58,237,0.18)', color: '#A78BFA' }}>
+              <button onClick={() => setMemberOpen(true)} className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg" style={{ background: 'rgba(124,58,237,0.18)', color: 'var(--text-1)' }}>
                 <UserPlus size={13} /> Agregar
               </button>
             )}
@@ -445,7 +474,7 @@ function AccountsTab({
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-semibold">Movimientos</h3>
             {canWrite && (
-              <button onClick={() => setEntryOpen(true)} className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg" style={{ background: 'rgba(124,58,237,0.18)', color: '#A78BFA' }}>
+              <button onClick={() => setEntryOpen(true)} className="flex items-center gap-1 text-xs px-3 py-1.5 rounded-lg" style={{ background: 'rgba(124,58,237,0.18)', color: 'var(--text-1)' }}>
                 <Plus size={13} /> Registrar
               </button>
             )}
@@ -515,7 +544,7 @@ function AccountsTab({
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold">Cuentas compartidas ({accounts.length})</h3>
-        <button onClick={() => setCreateOpen(true)} className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold btn-primary">
+        <button onClick={() => setCreateOpen(true)} className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold btn-primary" style={{ color: "#FFFFFF" }}>
           <Plus size={15} /> Nueva
         </button>
       </div>
@@ -541,7 +570,7 @@ function AccountsTab({
         <div className="flex flex-col gap-3">
           <label className="text-xs font-medium" style={{ color: 'var(--text-2)' }}>Nombre</label>
           <input value={name} onChange={e => setName(e.target.value)} placeholder="Ej. Fondo vacaciones" className="w-full px-4 py-3 rounded-xl text-sm" style={inputStyle} />
-          <button onClick={handleCreate} disabled={saving} className="btn-primary w-full py-3 rounded-xl text-sm font-semibold mt-1">
+          <button onClick={handleCreate} disabled={saving} className="btn-primary w-full py-3 rounded-xl text-sm font-semibold mt-1" style={{ color: "#FFFFFF" }}>
             {saving ? 'Guardando…' : 'Crear'}
           </button>
         </div>
@@ -593,7 +622,7 @@ function MemberModal({
           <option value="admin">Administrador</option>
           <option value="viewer">Solo lectura</option>
         </select>
-        <button onClick={submit} disabled={saving || !userId} className="btn-primary w-full py-3 rounded-xl text-sm font-semibold mt-1">
+        <button onClick={submit} disabled={saving || !userId} className="btn-primary w-full py-3 rounded-xl text-sm font-semibold mt-1" style={{ color: "#FFFFFF" }}>
           {saving ? 'Guardando…' : 'Agregar'}
         </button>
       </div>
@@ -647,7 +676,7 @@ function EntryModal({
         <input value={date} onChange={e => setDate(e.target.value)} type="date" className="w-full px-4 py-3 rounded-xl text-sm" style={inputStyle} />
         <label className="text-xs font-medium" style={{ color: 'var(--text-2)' }}>Descripción (opcional)</label>
         <input value={description} onChange={e => setDescription(e.target.value)} className="w-full px-4 py-3 rounded-xl text-sm" style={inputStyle} />
-        <button onClick={submit} disabled={saving} className="btn-primary w-full py-3 rounded-xl text-sm font-semibold mt-1">
+        <button onClick={submit} disabled={saving} className="btn-primary w-full py-3 rounded-xl text-sm font-semibold mt-1 " style={{ color: "#FFFFFF" }}>
           {saving ? 'Guardando…' : 'Registrar'}
         </button>
       </div>
@@ -777,7 +806,7 @@ function LoansTab({
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold">Préstamos entre amigos</h3>
-        <button onClick={() => setCreateOpen(true)} className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold btn-primary">
+        <button onClick={() => setCreateOpen(true)} className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold btn-primary" style={{ color: "#FFFFFF" }}>
           <Plus size={15} /> Nuevo
         </button>
       </div>
@@ -873,7 +902,7 @@ function LoanModal({
         <input value={description} onChange={e => setDescription(e.target.value)} className="w-full px-4 py-3 rounded-xl text-sm" style={inputStyle} />
         <label className="text-xs font-medium" style={{ color: 'var(--text-2)' }}>Fecha límite (opcional)</label>
         <input value={dueDate} onChange={e => setDueDate(e.target.value)} type="date" className="w-full px-4 py-3 rounded-xl text-sm" style={inputStyle} />
-        <button onClick={submit} disabled={saving} className="btn-primary w-full py-3 rounded-xl text-sm font-semibold mt-1">
+        <button onClick={submit} disabled={saving} className="btn-primary w-full py-3 rounded-xl text-sm font-semibold mt-1 " style={{ color: "#FFFFFF" }}>
           {saving ? 'Guardando…' : 'Crear préstamo'}
         </button>
       </div>
@@ -919,7 +948,7 @@ function PaymentModal({
         <input value={date} onChange={e => setDate(e.target.value)} type="date" className="w-full px-4 py-3 rounded-xl text-sm" style={inputStyle} />
         <label className="text-xs font-medium" style={{ color: 'var(--text-2)' }}>Nota (opcional)</label>
         <input value={note} onChange={e => setNote(e.target.value)} className="w-full px-4 py-3 rounded-xl text-sm" style={inputStyle} />
-        <button onClick={submit} disabled={saving} className="btn-primary w-full py-3 rounded-xl text-sm font-semibold mt-1">
+        <button onClick={submit} disabled={saving} className="btn-primary w-full py-3 rounded-xl text-sm font-semibold mt-1" style={{ color: "#FFFFFF" }}>
           {saving ? 'Guardando…' : 'Registrar pago'}
         </button>
       </div>
@@ -1034,7 +1063,7 @@ function GoalsTab({
     <div className="flex flex-col gap-5">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold">Metas compartidas</h3>
-        <button onClick={() => setCreateOpen(true)} className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold btn-primary">
+        <button onClick={() => setCreateOpen(true)} className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold btn-primary" style={{ color: "#FFFFFF" }}>
           <Plus size={15} /> Nueva
         </button>
       </div>
@@ -1129,7 +1158,7 @@ function GoalModal({
         <input value={target} onChange={e => setTarget(e.target.value)} type="number" min="0" step="0.01" className="w-full px-4 py-3 rounded-xl text-sm font-mono" style={inputStyle} />
         <label className="text-xs font-medium" style={{ color: 'var(--text-2)' }}>Fecha objetivo (opcional)</label>
         <input value={date} onChange={e => setDate(e.target.value)} type="date" className="w-full px-4 py-3 rounded-xl text-sm" style={inputStyle} />
-        <button onClick={submit} disabled={saving} className="btn-primary w-full py-3 rounded-xl text-sm font-semibold mt-1">
+        <button onClick={submit} disabled={saving} className="btn-primary w-full py-3 rounded-xl text-sm font-semibold mt-1" style={{ color: "#FFFFFF" }}>
           {saving ? 'Guardando…' : 'Crear meta'}
         </button>
       </div>

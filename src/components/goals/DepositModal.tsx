@@ -64,7 +64,7 @@ export default function DepositModal({
           <button onClick={onClose} style={{ color: 'var(--text-3)' }}><X size={20} /></button>
         </div>
 
-        <p className="text-xs mb-4 px-3 py-2 rounded-lg" style={{ background: 'rgba(124,58,237,0.1)', border: '1px solid rgba(124,58,237,0.25)', color: '#C4B5FD' }}>
+        <p className="text-xs mb-4 px-3 py-2 rounded-lg" style={{ background: 'rgba(124,58,237,0.1)', border: '1px solid rgba(124,58,237,0.25)', color: 'var(--note-text)' }}>
           {goal?.name ?? ''} · te faltan {fmt(remaining)} para completarla. El dinero saldrá de la cuenta de origen y se registrará un movimiento de ahorro.
         </p>
 
@@ -124,6 +124,7 @@ export default function DepositModal({
             onClick={handleSave}
             disabled={saving}
             className="btn-primary flex-1 py-3 rounded-xl text-sm font-semibold flex items-center justify-center"
+            style={{ color: "#FFFFFF" }}
           >
             {saving ? (
               <div className="w-5 h-5 rounded-full border-2 border-white/30 border-t-white animate-spin" />

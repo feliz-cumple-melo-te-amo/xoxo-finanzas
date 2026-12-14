@@ -92,13 +92,23 @@ export function computeSharedBalance(entries: SharedEntry[]): number {
 export interface PublicUser {
   id: number;
   username: string;
+  name?: string;
+  email?: string | null;
+  avatar_url?: string | null;
 }
 
 /** Resolves a set of user ids to their public identity, deduplicated. */
-export async function usersByIds(ids: number[]): Promise<PublicUser[]> {
+export async function usersByIds(ids: number[], includeEmail = false): Promise<PublicUser[]> {
   const unique = [...new Set(ids.filter((id) => Number.isFinite(id)))];
   if (unique.length === 0) return [];
   const repo = AppDataSource.getRepository(User);
   const users = await repo.find({ where: unique.map((id) => ({ id })) });
-  return users.map((u) => ({ id: u.id, username: u.username }));
+  return users.map((u) => ({
+    id: u.id,
+    username: u.username,
+    // The user model has no separate display-name field; use username as the name fallback.
+    name: u.username,
+    ...(includeEmail ? { email: u.email } : {}),
+    avatar_url: u.avatar_url ?? null,
+  }));
 }

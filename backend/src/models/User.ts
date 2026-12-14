@@ -38,6 +38,13 @@ export class User {
   @Column({ name: 'ai_consent', default: true })
   ai_consent!: boolean;
 
+  @Column({ name: 'avatar_url', type: 'text', nullable: true })
+  avatar_url!: string | null;
+
+  /** FEAT-04: group repeated movements of the same month automatically. */
+  @Column({ name: 'auto_consolidate_transactions', default: true })
+  auto_consolidate_transactions!: boolean;
+
   @CreateDateColumn()
   created_at!: Date;
 

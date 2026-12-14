@@ -1,4 +1,4 @@
-import { getToken } from './auth'
+import { getToken, handleUnauthorized } from './auth'
 
 export interface ApiSettings {
   username: string
@@ -11,6 +11,9 @@ export interface ApiSettings {
   terms_version: string | null
   accepted_at: string | null
   ai_consent: boolean
+  avatar_url: string | null
+  /** FEAT-04: agrupa automáticamente movimientos repetidos del mismo mes. */
+  auto_consolidate_transactions: boolean
 }
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1'
@@ -34,6 +37,7 @@ async function request<T>(
 
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
+    handleUnauthorized(res.status)
     throw new Error(data.error || 'Ocurrió un error, intenta de nuevo')
   }
   return data as T
@@ -44,7 +48,19 @@ export async function fetchSettings(): Promise<ApiSettings> {
 }
 
 export async function updateSettings(
-  body: Partial<Pick<ApiSettings, 'username' | 'email' | 'currency' | 'notifications_enabled' | 'monthly_income' | 'ai_consent'>>
+  body: Partial<
+    Pick<
+      ApiSettings,
+      | 'username'
+      | 'email'
+      | 'currency'
+      | 'notifications_enabled'
+      | 'monthly_income'
+      | 'ai_consent'
+      | 'avatar_url'
+      | 'auto_consolidate_transactions'
+    >
+  >
 ): Promise<ApiSettings> {
   return request<ApiSettings>('/settings', { method: 'PUT', body })
 }

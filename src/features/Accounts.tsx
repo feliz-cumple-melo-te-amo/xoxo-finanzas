@@ -246,6 +246,7 @@ export default function AccountsScreen({
         <button
           onClick={openCreate}
           className="btn-primary flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold"
+          style={{ color: "#FFFFFF" }}
         >
           <Plus size={16} />
           Nueva Cuenta
@@ -326,7 +327,7 @@ export default function AccountsScreen({
                     ? {
                         background:
                           "linear-gradient(135deg,#7C3AED,#5B21B6)",
-                        color: "var(--text-1)",
+                        color: "#FFFFFF",
                       }
                     : {
                         background: "var(--input-bg)",

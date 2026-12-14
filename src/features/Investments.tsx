@@ -301,6 +301,7 @@ export default function InvestmentsScreen({ showToast }: { showToast: ShowToast 
           <button
             onClick={openCreate}
             className="btn-primary flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold"
+            style={{ color: "#FFFFFF" }}
           >
             <Plus size={16} /> Agregar
           </button>

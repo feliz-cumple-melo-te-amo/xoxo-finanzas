@@ -26,6 +26,22 @@ const toNum = (v: unknown): number => {
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
+const MAX_AVATAR_LENGTH = 500_000;
+
+/** Accepts a small image data URL or an http(s) URL; empty clears the avatar. */
+const normalizeAvatar = (value: unknown): string | null => {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string') throw new AppError('Foto de perfil inválida', 400);
+  const avatar = value.trim();
+  if (!avatar) return null;
+  if (avatar.length > MAX_AVATAR_LENGTH) {
+    throw new AppError('La foto de perfil es demasiado grande', 400);
+  }
+  const valid = /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(avatar) || /^https?:\/\//i.test(avatar);
+  if (!valid) throw new AppError('Formato de foto de perfil inválido', 400);
+  return avatar;
+};
+
 // GET /api/v1/settings — global user settings
 router.get('/', async (req, res, next) => {
   try {
@@ -47,6 +63,8 @@ router.get('/', async (req, res, next) => {
       terms_version: user.terms_version,
       accepted_at: user.accepted_at,
       ai_consent: user.ai_consent,
+      avatar_url: user.avatar_url ?? null,
+      auto_consolidate_transactions: user.auto_consolidate_transactions !== false,
     });
   } catch (error) {
     next(error);
@@ -63,7 +81,16 @@ router.put('/', async (req, res, next) => {
       return next(new AppError('User not found', 404));
     }
 
-    const { username, email, currency, notifications_enabled, monthly_income, ai_consent } = req.body ?? {};
+    const {
+      username,
+      email,
+      currency,
+      notifications_enabled,
+      monthly_income,
+      ai_consent,
+      avatar_url,
+      auto_consolidate_transactions,
+    } = req.body ?? {};
 
     if (username !== undefined) {
       const name = String(username).trim();
@@ -105,6 +132,15 @@ router.put('/', async (req, res, next) => {
       user.ai_consent = !!ai_consent;
     }
 
+    if (avatar_url !== undefined) {
+      user.avatar_url = normalizeAvatar(avatar_url);
+    }
+
+    // FEAT-04: users can turn off automatic grouping of repeated movements.
+    if (auto_consolidate_transactions !== undefined) {
+      user.auto_consolidate_transactions = !!auto_consolidate_transactions;
+    }
+
     await userRepo.save(user);
 
     logger.info(`Settings updated (user ${user.id})`);
@@ -119,6 +155,8 @@ router.put('/', async (req, res, next) => {
       terms_version: user.terms_version,
       accepted_at: user.accepted_at,
       ai_consent: user.ai_consent,
+      avatar_url: user.avatar_url ?? null,
+      auto_consolidate_transactions: user.auto_consolidate_transactions !== false,
     });
   } catch (error) {
     next(error);

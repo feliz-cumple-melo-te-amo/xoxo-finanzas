@@ -252,6 +252,7 @@ export default function RecurringFormModal({
             onClick={handleSave}
             disabled={saving}
             className="btn-primary flex-1 py-3 rounded-xl text-sm font-semibold flex items-center justify-center"
+            style ={{ color: "#FFFFFF" }}
           >
             {saving ? (
               <div className="w-5 h-5 rounded-full border-2 border-white/30 border-t-white animate-spin" />

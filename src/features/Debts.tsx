@@ -45,6 +45,7 @@ import InstallmentFormModal from "@/components/debts/InstallmentFormModal"
 import DebtFormModal from "@/components/debts/DebtFormModal"
 import ReceivableFormModal from "@/components/debts/ReceivableFormModal"
 import { fmt } from "@/utils/format"
+import { linkedPayments, paymentProgress } from "@/utils/debtProgress"
 import { cardUsed as cardUsedWithMsi, msiOutstanding as msiOutstandingFor } from "@/utils/accountBalance"
 import type { ShowToast } from "@/types"
 
@@ -429,7 +430,7 @@ export default function DebtsScreen({ showToast }: { showToast: ShowToast }) {
           <button
             onClick={() => setPayCreditTarget(creditAccounts[0] ?? null)}
             className="btn-primary px-4 py-2 rounded-xl text-xs font-semibold"
-            style={{ opacity: creditAccounts.length ? 1 : 0.4 }}
+            style={{ opacity: creditAccounts.length ? 1 : 0.4, color: "#FFFFFF" }}
             disabled={!creditAccounts.length || !sourceAccounts.length}
           >
             Registrar Pago
@@ -631,6 +632,7 @@ export default function DebtsScreen({ showToast }: { showToast: ShowToast }) {
                       onClick={() => setPayCreditTarget(a)}
                       disabled={!sourceAccounts.length}
                       className="btn-primary flex-1 py-2 rounded-xl text-xs font-medium flex items-center justify-center gap-2"
+                      style={{ color: "#FFFFFF" }}
                     >
                       <HandCoins size={14} /> Pagar
                     </button>
@@ -653,6 +655,7 @@ export default function DebtsScreen({ showToast }: { showToast: ShowToast }) {
               setDebtFormOpen(true)
             }}
             className="btn-primary px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1"
+            style={{ color: "#FFFFFF" }}
           >
             <Plus size={14} /> Nueva Deuda
           </button>
@@ -670,21 +673,12 @@ export default function DebtsScreen({ showToast }: { showToast: ShowToast }) {
         ) : (
           <div className="flex flex-col gap-3">
             {otherDebts.map((d) => {
-              const pending = Math.max(
-                0,
-                Number(d.original_amount) - Number(d.paid_amount),
-              )
-              const paidPct =
-                Number(d.original_amount) > 0
-                  ? Math.min(
-                      100,
-                      Math.round(
-                        (Number(d.paid_amount) / Number(d.original_amount)) *
-                          100,
-                      ),
-                    )
-                  : 0
-              const settled = d.status === "paid" || pending <= 0
+              const progress = paymentProgress(d.original_amount, d.paid_amount, d.status)
+              const pending = progress.pending
+              const paidPct = progress.pct
+              const settled = progress.settled
+              const payments = linkedPayments(txns, "debt_id", d.id, "debt_payment")
+              const lastPayment = payments[payments.length - 1]
               return (
                 <div
                   key={d.id}
@@ -732,6 +726,13 @@ export default function DebtsScreen({ showToast }: { showToast: ShowToast }) {
                         }}
                       />
                     </div>
+                    <p className="text-[11px] mt-1" style={{ color: "var(--text-3)" }}>
+                      {payments.length === 0
+                        ? "Sin abonos registrados todavía"
+                        : `${payments.length} abono(s) registrado(s)${
+                            lastPayment?.date ? ` · último ${fmtDate(lastPayment.date)}` : ""
+                          }`}
+                    </p>
                   </div>
 
                   <div className="flex gap-2">
@@ -740,6 +741,7 @@ export default function DebtsScreen({ showToast }: { showToast: ShowToast }) {
                         onClick={() => setPayDebtTarget(d)}
                         disabled={!sourceAccounts.length}
                         className="btn-primary flex-1 py-2 rounded-xl text-xs font-medium"
+                        style={{ color: "#FFFFFF" }}
                       >
                         Registrar Pago
                       </button>
@@ -787,6 +789,7 @@ export default function DebtsScreen({ showToast }: { showToast: ShowToast }) {
               setReceivableFormOpen(true)
             }}
             className="btn-primary px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1"
+            style={{ color: "#FFFFFF" }}
           >
             <Plus size={14} /> Nuevo Préstamo
           </button>
@@ -802,11 +805,11 @@ export default function DebtsScreen({ showToast }: { showToast: ShowToast }) {
         ) : (
           <div className="flex flex-col gap-3">
             {receivables.map((r) => {
-              const pending = Math.max(
-                0,
-                Number(r.original_amount) - Number(r.collected_amount),
-              )
-              const settled = r.status === "paid" || pending <= 0
+              const progress = paymentProgress(r.original_amount, r.collected_amount, r.status)
+              const pending = progress.pending
+              const settled = progress.settled
+              const payments = linkedPayments(txns, "receivable_id", r.id, "income")
+              const lastPayment = payments[payments.length - 1]
               return (
                 <div
                   key={r.id}
@@ -854,6 +857,35 @@ export default function DebtsScreen({ showToast }: { showToast: ShowToast }) {
                         de {fmt(r.original_amount)}
                       </p>
                     </div>
+                  </div>
+                  <div className="mb-2">
+                    <div className="flex justify-between text-xs mb-1 gap-2">
+                      <span className="truncate" style={{ color: "var(--text-3)" }}>
+                        {progress.pct}% cobrado · {fmt(progress.paid)} de {fmt(progress.original)}
+                      </span>
+                      <span className="flex-shrink-0" style={{ color: settled ? "#06D6A0" : "#F59E0B" }}>
+                        {settled ? "Liquidado" : `Falta ${fmt(pending)}`}
+                      </span>
+                    </div>
+                    <div
+                      className="h-2 rounded-full overflow-hidden"
+                      style={{ background: "var(--border)" }}
+                    >
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{
+                          width: `${progress.pct}%`,
+                          background: settled ? "#06D6A0" : "linear-gradient(90deg,#06D6A0,#F59E0B)",
+                        }}
+                      />
+                    </div>
+                    <p className="text-[11px] mt-1" style={{ color: "var(--text-3)" }}>
+                      {payments.length === 0
+                        ? "Sin abonos registrados todavía"
+                        : `${payments.length} abono(s) registrado(s)${
+                            lastPayment?.date ? ` · último ${fmtDate(lastPayment.date)}` : ""
+                          }`}
+                    </p>
                   </div>
                   <div className="flex items-center gap-2 pt-2" style={{ borderTop: '1px solid var(--input-bg)' }}>
                     {!settled && (

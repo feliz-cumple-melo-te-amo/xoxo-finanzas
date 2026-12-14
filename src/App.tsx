@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import AIChat from '@/components/ai/AIChat'
 import LoginScreen from '@/components/auth/LoginScreen'
 import ResetPasswordScreen from '@/components/auth/ResetPasswordScreen'
@@ -8,8 +8,16 @@ import MobileNav from '@/components/layout/MobileNav'
 import Sidebar from '@/components/layout/Sidebar'
 import Toast from '@/components/ui/Toast'
 import { type ScreenId } from '@/config/navigation'
-import { type ApiUser } from '@/api/auth'
-import { type AuthResponse } from '@/api/auth'
+import {
+  clearSession,
+  getTokenExpiration,
+  isTokenExpired,
+  readSession,
+  SESSION_EXPIRED_EVENT,
+  SESSION_KEY,
+  type ApiUser,
+  type AuthResponse,
+} from '@/api/auth'
 import { acceptTerms, fetchSettings } from '@/api/settings'
 import { TERMS_VERSION, TERMS_AND_CONDITIONS } from '@/data/legalTexts'
 import AccountsScreen from '@/features/Accounts'
@@ -28,8 +36,6 @@ import LegalModal from '@/components/ui/LegalModal'
 import { useToasts } from '@/hooks/useToasts'
 import { useNotifications } from '@/hooks/useNotifications'
 import { setAmountsHidden } from '@/utils/format'
-
-const SESSION_KEY = 'financeai.session'
 
 const SCREEN_PATH: Record<ScreenId, string> = {
   dashboard: '/',
@@ -65,12 +71,9 @@ const screenFromPath = (): ScreenId => {
 
 export default function App() {
   const [user, setUser] = useState<ApiUser | null>(() => {
-    try {
-      const raw = localStorage.getItem(SESSION_KEY)
-      return raw ? (JSON.parse(raw) as { user: ApiUser }).user : null
-    } catch {
-      return null
-    }
+    const session = readSession()
+    if (!session || isTokenExpired(session.token)) return null
+    return session.user
   })
   const [screen, setScreen] = useState<ScreenId>(screenFromPath)
   const [sidebarOpen, setSidebarOpen] = useState(
@@ -105,6 +108,75 @@ export default function App() {
   const [showUpdateNotes, setShowUpdateNotes] = useState(false)
   const [settingsFocus, setSettingsFocus] = useState<string | undefined>(undefined)
   const { toasts, showToast, dismiss } = useToasts()
+
+  const handleSessionExpired = useCallback(() => {
+    clearSession()
+    setUser(null)
+    setScreen('dashboard')
+    window.history.replaceState(null, '', SCREEN_PATH.dashboard)
+    showToast('Tu sesión expiró. Inicia sesión de nuevo.', 'error')
+  }, [showToast])
+
+  // Si la sesión guardada ya expiró, no dejamos entrar con datos viejos:
+  // limpiamos el token y avisamos al usuario en la pantalla de login.
+  useEffect(() => {
+    const session = readSession()
+    if (session && isTokenExpired(session.token)) {
+      handleSessionExpired()
+    }
+  }, [handleSessionExpired])
+
+  // Cierra la sesión exactamente cuando vence el `exp` del JWT, sin esperar
+  // a que la siguiente petición falle.
+  useEffect(() => {
+    if (!user) return
+
+    const session = readSession()
+    if (!session) return
+
+    const expiresAt = getTokenExpiration(session.token)
+    if (expiresAt === null) return
+
+    let timer: number | undefined
+
+    const check = () => {
+      const remaining = expiresAt - Date.now()
+      if (remaining <= 0) {
+        handleSessionExpired()
+        return
+      }
+      // `setTimeout` usa un entero de 32 bits; para expiraciones lejanas
+      // revisamos por tramos en vez de disparar de inmediato.
+      timer = window.setTimeout(check, Math.min(remaining, 2_147_483_647))
+    }
+
+    check()
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer)
+    }
+  }, [user, handleSessionExpired])
+
+  // Los clientes API avisan por evento al recibir 401; también mantenemos
+  // sincronizada la sesión entre pestañas. Se registra antes de los fetch
+  // iniciales de las pantallas para no perder ningún aviso.
+  useEffect(() => {
+    const onExpired = () => handleSessionExpired()
+
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== SESSION_KEY || event.newValue !== null) return
+      setUser(null)
+      setScreen('dashboard')
+      window.history.replaceState(null, '', SCREEN_PATH.dashboard)
+    }
+
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [handleSessionExpired])
+
   const notifs = useNotifications()
 
   // Handle /reset-password route — show reset password screen before any auth check
@@ -214,7 +286,7 @@ export default function App() {
   }
 
   const handleLogout = () => {
-    localStorage.removeItem(SESSION_KEY)
+    clearSession()
     setUser(null)
     setScreen('dashboard')
     window.history.replaceState(null, '', SCREEN_PATH.dashboard)
@@ -268,6 +340,7 @@ export default function App() {
             onOpenChat={openChat}
             showToast={showToast}
             onNavigate={navigate}
+            userId={user?.id}
           />
         )
       case 'transactions':
@@ -295,13 +368,13 @@ export default function App() {
             onLogout={handleLogout}
             focusSection={settingsFocus}
             onFocusConsumed={() => setSettingsFocus(undefined)}
-            onProfileChange={(username, email) => {
-              setUser(prev => prev ? { ...prev, username, email } : prev)
+            onProfileChange={(profile) => {
+              setUser(prev => prev ? { ...prev, ...profile } : prev)
               try {
                 const raw = localStorage.getItem(SESSION_KEY)
                 if (raw) {
                   const parsed = JSON.parse(raw)
-                  localStorage.setItem(SESSION_KEY, JSON.stringify({ ...parsed, user: { ...parsed.user, username, email } }))
+                  localStorage.setItem(SESSION_KEY, JSON.stringify({ ...parsed, user: { ...parsed.user, ...profile } }))
                 }
               } catch { /* ignore */ }
             }}
@@ -323,7 +396,12 @@ export default function App() {
     return () => window.removeEventListener('resize', check)
   }, [])
 
-  if (!user) return <LoginScreen onLogin={handleLogin} showToast={showToast} />
+  if (!user) return (
+    <>
+      <LoginScreen onLogin={handleLogin} showToast={showToast} />
+      <Toast toasts={toasts} dismiss={dismiss} />
+    </>
+  )
 
   const needsTermsAcceptance = !user.accepted_terms
 
@@ -399,6 +477,9 @@ export default function App() {
           hideAmounts={hideAmounts}
           onToggleHideAmounts={toggleHideAmounts}
           userName={user?.username}
+          userEmail={user?.email}
+          avatarUrl={user?.avatar_url ?? null}
+          onLogout={handleLogout}
           sidebarOffset={sidebarWidth}
           notifs={notifs}
           onNavigate={(screen) => { notifs.close(); navigate(screen) }}

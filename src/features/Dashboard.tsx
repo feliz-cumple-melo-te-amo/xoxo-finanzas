@@ -10,6 +10,7 @@ import {
   Gamepad2,
   Heart,
   Home,
+  LayoutGrid,
   Plus,
   Repeat,
   ShoppingBag,
@@ -30,6 +31,9 @@ import TheoreticalInterestChart from "@/components/charts/TheoreticalInterestCha
 import AssetsDonutChart from "@/components/charts/AssetsDonutChart"
 import CashFlowBarChart from "@/components/charts/CashFlowBarChart"
 import CategoryDonutChart from "@/components/charts/CategoryDonutChart"
+import AccountActivityChart from "@/components/charts/AccountActivityChart"
+import FixedExpenseButtons from "@/components/dashboard/FixedExpenseButtons"
+import DashboardCustomizeModal from "@/components/dashboard/DashboardCustomizeModal"
 import { fetchAccounts, type ApiAccount } from "@/api/accounts"
 import { fetchTransactions, type ApiTransaction } from "@/api/transactions"
 import { fetchInvestments, type ApiInvestment } from "@/api/investments"
@@ -43,6 +47,7 @@ import { type ScreenId } from "@/config/navigation"
 import {
   addMonths,
   assetDistribution,
+  cashFlowByAccount,
   cashFlowRange,
   categorySpendInRange,
   computeTotals,
@@ -54,6 +59,13 @@ import {
   recurringReminders,
   type MonthRef,
 } from "@/utils/dashboardCalc"
+import {
+  loadDashboardLayout,
+  saveDashboardLayout,
+  DEFAULT_DASHBOARD_LAYOUT,
+  type DashboardWidget,
+  type DashboardWidgetId,
+} from "@/utils/dashboardLayout"
 import { fmt } from "@/utils/format"
 import type { SavingsGoal, ShowToast, Transaction } from "@/types"
 
@@ -103,14 +115,18 @@ export default function Dashboard({
   onOpenChat,
   showToast,
   onNavigate,
+  userId,
 }: {
   onOpenChat: (msg?: string) => void
   showToast: ShowToast
   onNavigate: (screen: ScreenId) => void
+  userId?: number
 }) {
   const [addOpen, setAddOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [customizeOpen, setCustomizeOpen] = useState(false)
+  const [layout, setLayout] = useState<DashboardWidget[]>(() => loadDashboardLayout(userId))
 
   const [accounts, setAccounts] = useState<ApiAccount[]>([])
   const [txns, setTxns] = useState<ApiTransaction[]>([])
@@ -155,6 +171,18 @@ export default function Dashboard({
   useEffect(() => {
     void load()
   }, [])
+
+  useEffect(() => {
+    setLayout(loadDashboardLayout(userId))
+  }, [userId])
+
+  const updateLayout = (next: DashboardWidget[]) => {
+    setLayout(next)
+    saveDashboardLayout(next, userId)
+  }
+  const isWidgetVisible = (id: DashboardWidgetId) =>
+    layout.find((w) => w.id === id)?.visible !== false
+  const widgetOrder = (id: DashboardWidgetId) => layout.findIndex((w) => w.id === id) + 1
 
   const accountName = useMemo(() => {
     const map = new Map(accounts.map((a) => [a.id, a.name]))
@@ -303,6 +331,10 @@ export default function Dashboard({
     () => cashFlowRange(txns, anchor, rangeMonths),
     [txns, anchor, rangeMonths],
   )
+  const accountActivity = useMemo(
+    () => cashFlowByAccount(txns, accounts, anchor, rangeMonths),
+    [txns, accounts, anchor, rangeMonths],
+  )
   const theoInterest = useMemo(
     () => interestChartByAccount(txns, accounts, anchor, rangeMonths),
     [txns, accounts, anchor, rangeMonths],
@@ -403,7 +435,11 @@ export default function Dashboard({
 
   return (
     <div className="flex flex-col gap-6 pb-6">
-      <AIPrompt onOpenChat={onOpenChat} />
+      {isWidgetVisible("ai") && (
+        <div style={{ order: widgetOrder("ai") }}>
+          <AIPrompt onOpenChat={onOpenChat} />
+        </div>
+      )}
 
       {error && (
         <p className="text-xs" style={{ color: "#EF4444" }}>
@@ -411,42 +447,69 @@ export default function Dashboard({
         </p>
       )}
 
-      <div className="summary-cards grid gap-4">
-        <SummaryCard
-          title="Patrimonio Neto"
-          value={fmt(totals.patrimonio)}
-          sub="Activos menos pasivos"
-          icon={Wallet}
-          color="#7C3AED"
-        />
-        <SummaryCard
-          title="Liquidez"
-          value={fmt(totals.liquidity)}
-          sub="Cuentas débito + efectivo + ahorro"
-          icon={Banknote}
-          color="#06D6A0"
-        />
-        <SummaryCard
-          title="Deudas"
-          value={fmt(totals.totalDebt)}
-          sub="Tarjetas + préstamos"
-          icon={CreditCard}
-          color="#EF4444"
-        />
-        <SummaryCard
-          title="Inversiones"
-          value={fmt(totals.investmentValue)}
-          sub={`${
-            investGain.gain >= 0 ? "+" : ""
-          }${investGain.pct.toFixed(1)}% vs costo de adquisición`}
-          icon={TrendingUp}
-          color="#F59E0B"
-        />
+      <div className="flex justify-end -mb-2">
+        <button
+          onClick={() => setCustomizeOpen(true)}
+          className="text-xs font-medium flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors hover:bg-white/10"
+          style={{ background: "var(--input-bg)", color: "var(--text-2)" }}
+        >
+          <LayoutGrid size={14} /> Personalizar inicio
+        </button>
       </div>
 
+      {isWidgetVisible("summary") && (
+        <div className="summary-cards grid gap-4" style={{ order: widgetOrder("summary") }}>
+          <SummaryCard
+            title="Patrimonio Neto"
+            value={fmt(totals.patrimonio)}
+            sub="Activos menos pasivos"
+            icon={Wallet}
+            color="#7C3AED"
+          />
+          <SummaryCard
+            title="Liquidez"
+            value={fmt(totals.liquidity)}
+            sub="Cuentas débito + efectivo + ahorro"
+            icon={Banknote}
+            color="#06D6A0"
+          />
+          <SummaryCard
+            title="Deudas"
+            value={fmt(totals.totalDebt)}
+            sub="Tarjetas + préstamos"
+            icon={CreditCard}
+            color="#EF4444"
+          />
+          <SummaryCard
+            title="Inversiones"
+            value={fmt(totals.investmentValue)}
+            sub={`${
+              investGain.gain >= 0 ? "+" : ""
+            }${investGain.pct.toFixed(1)}% vs costo de adquisición`}
+            icon={TrendingUp}
+            color="#F59E0B"
+          />
+        </div>
+      )}
+
+      {isWidgetVisible("fixed") && (
+        <div style={{ order: widgetOrder("fixed") }}>
+          <FixedExpenseButtons
+            accounts={accounts}
+            showToast={showToast}
+            onRegistered={() => {
+              void load()
+              setRefreshKey((k) => k + 1)
+            }}
+          />
+        </div>
+      )}
+
+      {isWidgetVisible("reminders") && (
       <div
         className="glass rounded-2xl p-5"
         style={{
+          order: widgetOrder("reminders"),
           border: "1px solid rgba(250,204,21,0.15)",
           background:
             "linear-gradient(135deg, rgba(250,204,21,0.05), var(--card-subtle))",
@@ -531,10 +594,12 @@ export default function Dashboard({
           </div>
         )}
       </div>
+      )}
 
+      {isWidgetVisible("budget") && (
       <div
         className="glass rounded-2xl p-5"
-        style={{ border: "1px solid var(--glass-border)" }}
+        style={{ order: widgetOrder("budget"), border: "1px solid var(--glass-border)" }}
       >
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-base font-semibold">
@@ -613,10 +678,12 @@ export default function Dashboard({
           </div>
         )}
       </div>
+      )}
 
+      {isWidgetVisible("period") && (
       <div
         className="glass rounded-2xl p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-        style={{ border: "1px solid var(--glass-border)" }}
+        style={{ order: widgetOrder("period"), border: "1px solid var(--glass-border)" }}
       >
         <div className="flex items-center justify-between sm:justify-start gap-2">
           <div
@@ -671,8 +738,10 @@ export default function Dashboard({
           ))}
         </div>
       </div>
+      )}
 
-      <div className="charts-grid grid gap-4">
+      {isWidgetVisible("charts") && (
+      <div className="charts-grid grid gap-4" style={{ order: widgetOrder("charts") }}>
         <div
           className="glass rounded-2xl p-5"
           style={{ border: "1px solid var(--glass-border)" }}
@@ -686,6 +755,16 @@ export default function Dashboard({
         >
           <h3 className="text-sm font-semibold mb-4">Cash Flow Mensual</h3>
           <CashFlowBarChart data={flowData} />
+        </div>
+        <div
+          className="glass rounded-2xl p-5"
+          style={{ border: "1px solid var(--glass-border)" }}
+        >
+          <h3 className="text-sm font-semibold mb-4">Actividad por Cuenta</h3>
+          <AccountActivityChart data={accountActivity} />
+          <p className="text-[11px] mt-2" style={{ color: "var(--text-3)" }}>
+            Número de movimientos por cuenta en el periodo seleccionado.
+          </p>
         </div>
         <div
           className="glass rounded-2xl p-5"
@@ -732,10 +811,12 @@ export default function Dashboard({
           </p>
         </div>
       </div>
+      )}
 
+      {isWidgetVisible("recent") && (
       <div
         className="glass rounded-2xl p-5"
-        style={{ border: "1px solid var(--glass-border)" }}
+        style={{ order: widgetOrder("recent"), border: "1px solid var(--glass-border)" }}
       >
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-base font-semibold">Transacciones Recientes</h3>
@@ -757,10 +838,12 @@ export default function Dashboard({
           )}
         </div>
       </div>
+      )}
 
+      {isWidgetVisible("goals") && (
       <div
         className="glass rounded-2xl p-5"
-        style={{ border: "1px solid var(--glass-border)" }}
+        style={{ order: widgetOrder("goals"), border: "1px solid var(--glass-border)" }}
       >
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-base font-semibold">Metas de Ahorro</h3>
@@ -784,6 +867,15 @@ export default function Dashboard({
           </div>
         )}
       </div>
+      )}
+
+      <DashboardCustomizeModal
+        open={customizeOpen}
+        layout={layout}
+        onChange={updateLayout}
+        onReset={() => updateLayout(DEFAULT_DASHBOARD_LAYOUT.map((w) => ({ ...w })))}
+        onClose={() => setCustomizeOpen(false)}
+      />
 
       <button
         onClick={() => setAddOpen(true)}
@@ -795,10 +887,15 @@ export default function Dashboard({
       <AddTransactionModal
         open={addOpen}
         onClose={() => setAddOpen(false)}
-        onAdd={() => {
+        onAdd={(result) => {
           void load()
           setRefreshKey((k) => k + 1)
-          showToast("Movimiento registrado exitosamente", "success")
+          showToast(
+            result?.merged
+              ? `Movimiento sumado al grupo del mes · ${result.grouped ?? 2} movimientos`
+              : "Movimiento registrado exitosamente",
+            "success",
+          )
         }}
       />
     </div>

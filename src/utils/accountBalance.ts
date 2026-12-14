@@ -28,7 +28,7 @@ export function creditUsed(txns: ApiTransaction[], accountId: number): number {
 }
 
 /** True when a transaction belongs to the MSI flow created by the backend. */
-function isMsiTransaction(t: ApiTransaction): boolean {
+export function isMsiTransaction(t: ApiTransaction): boolean {
   return (
     t.category === "Compras a meses" ||
     (t.description ?? "").includes("(MSI)")

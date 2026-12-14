@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bell, Bot, Download, FileText, LogOut, Save, Shield, Sparkles, Sun, Trash2, User, Wallet } from 'lucide-react'
+import { Bell, Bot, Camera, Download, FileText, Layers, LogOut, Save, Shield, Sparkles, Sun, Trash2, User, Wallet, X } from 'lucide-react'
 import { changePassword, deleteAccount, fetchSettings, updateSettings } from '@/api/settings'
 import { fetchTransactions } from '@/api/transactions'
 import LegalModal from '@/components/ui/LegalModal'
 import ChangelogList from '@/components/updates/ChangelogList'
 import { TERMS_VERSION, TERMS_AND_CONDITIONS, PRIVACY_POLICY } from '@/data/legalTexts'
-import { CHANGELOG_VERSION } from '@/data/changelog'
+import { APP_VERSION, CHANGELOG_VERSION } from '@/data/changelog'
+import { fileToAvatarDataUrl } from '@/utils/image'
 import type { ShowToast } from '@/types'
 
 const CURRENCIES = [
@@ -24,7 +25,7 @@ export default function SettingsScreen({
 }: {
   darkMode: boolean
   onToggleDark: () => void
-  onProfileChange?: (username: string, email: string) => void
+  onProfileChange?: (profile: { username: string; email: string; avatar_url?: string | null }) => void
   onLogout?: () => void
   showToast: ShowToast
   focusSection?: string
@@ -38,6 +39,9 @@ export default function SettingsScreen({
   const [currency, setCurrency] = useState('MXN')
   const [notifications, setNotifications] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const avatarInputRef = useRef<HTMLInputElement>(null)
 
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -52,6 +56,7 @@ export default function SettingsScreen({
   const [deleting, setDeleting] = useState(false)
 
   const [aiConsent, setAiConsent] = useState(true)
+  const [autoConsolidate, setAutoConsolidate] = useState(true)
   const [acceptedTerms, setAcceptedTerms] = useState(false)
   const [termsVersion, setTermsVersion] = useState<string | null>(null)
   const [acceptedAt, setAcceptedAt] = useState<string | null>(null)
@@ -67,6 +72,8 @@ export default function SettingsScreen({
       setCurrency(s.currency || 'MXN')
       setNotifications(s.notifications_enabled)
       setAiConsent(s.ai_consent)
+      setAutoConsolidate(s.auto_consolidate_transactions !== false)
+      setAvatarUrl(s.avatar_url ?? null)
       setAcceptedTerms(s.accepted_terms)
       setTermsVersion(s.terms_version)
       setAcceptedAt(s.accepted_at)
@@ -116,13 +123,46 @@ export default function SettingsScreen({
         monthly_income: monthlyIncome ? Number(monthlyIncome) : null,
         currency,
         notifications_enabled: notifications,
+        avatar_url: avatarUrl,
       })
-      onProfileChange?.(updated.username, updated.email)
+      setAvatarUrl(updated.avatar_url ?? null)
+      onProfileChange?.({ username: updated.username, email: updated.email, avatar_url: updated.avatar_url ?? null })
       showToast('Configuración guardada', 'success')
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Error al guardar', 'error')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleAvatarFile = async (file: File | null | undefined) => {
+    if (!file) return
+    setUploadingAvatar(true)
+    try {
+      const dataUrl = await fileToAvatarDataUrl(file)
+      const updated = await updateSettings({ avatar_url: dataUrl })
+      setAvatarUrl(updated.avatar_url ?? null)
+      onProfileChange?.({ username: updated.username ?? username, email: updated.email ?? email, avatar_url: updated.avatar_url ?? null })
+      showToast('Foto de perfil actualizada', 'success')
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Error al actualizar la foto', 'error')
+    } finally {
+      setUploadingAvatar(false)
+      if (avatarInputRef.current) avatarInputRef.current.value = ''
+    }
+  }
+
+  const handleRemoveAvatar = async () => {
+    setUploadingAvatar(true)
+    try {
+      const updated = await updateSettings({ avatar_url: null })
+      setAvatarUrl(null)
+      onProfileChange?.({ username: updated.username ?? username, email: updated.email ?? email, avatar_url: null })
+      showToast('Foto de perfil eliminada', 'success')
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Error al eliminar la foto', 'error')
+    } finally {
+      setUploadingAvatar(false)
     }
   }
 
@@ -154,6 +194,20 @@ export default function SettingsScreen({
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Error al actualizar consentimiento', 'error')
       setAiConsent(!value)
+    }
+  }
+
+  const handleAutoConsolidate = async (value: boolean) => {
+    setAutoConsolidate(value)
+    try {
+      await updateSettings({ auto_consolidate_transactions: value })
+      showToast(
+        value ? 'Agrupación automática activada' : 'Agrupación automática desactivada',
+        'success',
+      )
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Error al actualizar agrupación', 'error')
+      setAutoConsolidate(!value)
     }
   }
 
@@ -263,6 +317,53 @@ export default function SettingsScreen({
           <User size={16} style={{ color: '#A78BFA' }} />
           <h3 className="text-sm font-semibold">Perfil</h3>
         </div>
+
+        <div className="flex items-center gap-4 mb-4">
+          <div
+            className="w-16 h-16 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 text-lg font-bold"
+            style={{ background: 'linear-gradient(135deg,#7C3AED,#06D6A0)', color: '#fff' }}
+          >
+            {avatarUrl ? (
+              <img src={avatarUrl} alt="Foto de perfil" className="w-full h-full object-cover" />
+            ) : (
+              (username || 'AG').slice(0, 2).toUpperCase()
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="text-sm font-medium">Foto de perfil</p>
+            <p className="text-xs mb-2" style={{ color: 'var(--text-3)' }}>
+              JPG, PNG o WebP. Se recorta automáticamente a 256 px.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => void handleAvatarFile(e.target.files?.[0])}
+              />
+              <button
+                onClick={() => avatarInputRef.current?.click()}
+                disabled={uploadingAvatar}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium disabled:opacity-50"
+                style={{ background: 'rgba(124,58,237,0.16)', color: '#C4B5FD' }}
+              >
+                <Camera size={13} />
+                {uploadingAvatar ? 'Guardando…' : avatarUrl ? 'Cambiar foto' : 'Subir foto'}
+              </button>
+              {avatarUrl && (
+                <button
+                  onClick={() => void handleRemoveAvatar()}
+                  disabled={uploadingAvatar}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium disabled:opacity-50"
+                  style={{ background: 'rgba(239,68,68,0.1)', color: '#F87171' }}
+                >
+                  <X size={13} /> Quitar
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-medium mb-1" style={labelStyle}>Nombre de usuario</label>
@@ -314,7 +415,7 @@ export default function SettingsScreen({
           onClick={handleSaveProfile}
           disabled={saving}
           className="mt-4 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold"
-          style={{ background: 'linear-gradient(135deg,#7C3AED,#5B21B6)', color: 'var(--text-1)' }}
+          style={{ background: 'linear-gradient(135deg,#7C3AED,#5B21B6)', color: '#FFFFFF' }}
         >
           <Save size={14} />
           {saving ? 'Guardando…' : 'Guardar cambios'}
@@ -333,6 +434,31 @@ export default function SettingsScreen({
           </div>
           <button onClick={() => handleNotifications(!notifications)} className="w-10 h-6 rounded-full relative transition-all" style={{ background: notifications ? '#06D6A0' : 'var(--toggle-off)' }}>
             <div className="absolute top-1 w-4 h-4 bg-white rounded-full transition-all" style={{ left: notifications ? 22 : 2 }} />
+          </button>
+        </div>
+      </div>
+
+      {/* Agrupación automática de movimientos */}
+      <div className="glass rounded-2xl p-5" style={{ border: '1px solid var(--border)' }}>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Layers size={16} style={{ color: '#7C3AED' }} />
+            <div>
+              <p className="text-sm font-medium">Agrupación automática</p>
+              <p className="text-xs" style={{ color: 'var(--text-3)' }}>
+                Suma los movimientos repetidos del mismo mes (misma cuenta, categoría y
+                clasificación) en un solo registro con el historial de fechas. Desactívala para
+                guardarlos por separado; siempre puedes agruparlos manualmente desde Transacciones.
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => handleAutoConsolidate(!autoConsolidate)}
+            aria-label="Activar o desactivar la agrupación automática"
+            className="w-10 h-6 rounded-full relative transition-all flex-shrink-0"
+            style={{ background: autoConsolidate ? '#7C3AED' : 'var(--toggle-off)' }}
+          >
+            <div className="absolute top-1 w-4 h-4 bg-white rounded-full transition-all" style={{ left: autoConsolidate ? 22 : 2 }} />
           </button>
         </div>
       </div>
@@ -475,7 +601,7 @@ export default function SettingsScreen({
 
       <div className="glass rounded-2xl p-5" style={{ border: '1px solid var(--border)' }}>
         <p className="text-xs font-semibold mb-1" style={{ color: 'var(--text-2)' }}>VERSIÓN</p>
-        <p className="text-sm">XOXO Finanzas v2.0</p>
+        <p className="text-sm">XOXO Finanzas v{APP_VERSION}</p>
         <p className="text-xs mt-1" style={{ color: 'var(--text-3)' }}>Todos los derechos reservados © 2026</p>
       </div>
 

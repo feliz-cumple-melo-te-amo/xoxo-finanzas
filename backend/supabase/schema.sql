@@ -295,7 +295,8 @@ ALTER TABLE public.users
   ADD COLUMN IF NOT EXISTS accepted_terms boolean NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS terms_version  character varying(20),
   ADD COLUMN IF NOT EXISTS accepted_at    timestamp without time zone,
-  ADD COLUMN IF NOT EXISTS ai_consent     boolean NOT NULL DEFAULT true;
+  ADD COLUMN IF NOT EXISTS ai_consent     boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS avatar_url     text;
 
 CREATE TABLE IF NOT EXISTS public.password_reset_tokens (
   id          SERIAL PRIMARY KEY,
@@ -429,3 +430,36 @@ CREATE TABLE IF NOT EXISTS public.activity_logs (
   created_at  timestamp without time zone NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_activity_logs_scope ON public.activity_logs (scope, scope_id);
+
+-- ------------------------------------------------------------
+-- Perfil (FEAT-03) y botones de Gastos Fijos (FEAT-05)
+-- (migración 1730600000000-ProfileAndFixedExpenses)
+-- ------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.fixed_expenses (
+  id           SERIAL PRIMARY KEY,
+  user_id      integer NOT NULL REFERENCES public.users(id),
+  label        character varying(60) NOT NULL,
+  icon         character varying(40),
+  color        character varying(20),
+  description  character varying(200) NOT NULL,
+  amount       numeric(12,2) NOT NULL,
+  type         character varying(20) NOT NULL DEFAULT 'expense',
+  category     character varying(50),
+  budget_type  character varying(10),
+  account_id   integer,
+  position     integer NOT NULL DEFAULT 0,
+  is_active    boolean NOT NULL DEFAULT true,
+  created_at   timestamp without time zone NOT NULL DEFAULT now(),
+  updated_at   timestamp without time zone NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_fixed_expenses_user ON public.fixed_expenses (user_id, position);
+
+-- ------------------------------------------------------------
+-- Agrupación automática de movimientos (FEAT-04)
+-- (migración 1730700000000-AutoConsolidateTransactions)
+-- ------------------------------------------------------------
+ALTER TABLE public.users
+  ADD COLUMN IF NOT EXISTS auto_consolidate_transactions boolean NOT NULL DEFAULT true;
+
+ALTER TABLE public.transactions
+  ADD COLUMN IF NOT EXISTS consolidated_dates jsonb;

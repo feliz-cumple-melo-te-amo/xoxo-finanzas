@@ -1,9 +1,20 @@
 import { Router } from 'express';
-import type { DeepPartial } from 'typeorm';
+import { In, IsNull, Raw, type DeepPartial } from 'typeorm';
 import { AppDataSource } from '../config/database';
 import { Account } from '../models/Account';
 import { Transaction } from '../models/Transaction';
+import { User } from '../models/User';
 import { applyCreate, applyUpdate, applyDelete } from '../services/recalcBalance';
+import {
+  appendOccurrence,
+  dayOf,
+  mergeOccurrences,
+  monthBounds,
+  normalizeOccurrences,
+  parseOccurrences,
+  reconcileOccurrences,
+  sameDescription,
+} from '../services/transactionOccurrences';
 import { logger } from '../utils/logger';
 import { authenticate } from '../middleware/auth';
 import { AppError } from '../middleware/errorHandler';
@@ -11,6 +22,45 @@ import { AppError } from '../middleware/errorHandler';
 const router = Router();
 
 router.use(authenticate);
+
+const round2 = (value: number): number =>
+  Math.round((value + Number.EPSILON) * 100) / 100;
+
+/**
+ * Finds an existing plain movement of the same month, type, account, category
+ * and classification whose description matches ignoring case/outer spaces.
+ * Only rows without links (loans, recurring payments, goals) are eligible.
+ */
+async function findAutoConsolidationCandidate(
+  userId: number,
+  transaction: Transaction,
+): Promise<Transaction | null> {
+  if (transaction.account_id == null) return null;
+  if (!['expense', 'income'].includes(transaction.type)) return null;
+  if (transaction.destination_account_id != null) return null;
+
+  const { start, end } = monthBounds(transaction.date);
+  const candidates = await AppDataSource.getRepository(Transaction).find({
+    where: {
+      userId,
+      type: transaction.type,
+      account_id: transaction.account_id,
+      category: transaction.category ? transaction.category : IsNull(),
+      budget_type: transaction.budget_type ? transaction.budget_type : IsNull(),
+      destination_account_id: IsNull(),
+      debt_id: IsNull(),
+      receivable_id: IsNull(),
+      recurring_id: IsNull(),
+      goal_id: IsNull(),
+      date: Raw((alias) => `${alias} >= :start AND ${alias} <= :end`, { start, end }),
+    },
+    order: { date: 'DESC', id: 'DESC' },
+  });
+
+  return (
+    candidates.find((row) => sameDescription(row.description, transaction.description)) ?? null
+  );
+}
 
 /**
  * Returns the stored balance of an account. The initial_balance column is
@@ -92,33 +142,202 @@ router.get('/', async (req, res, next) => {
 // Create a transaction
 router.post('/', async (req, res, next) => {
   try {
+    const userId = req.user!.id;
     const body = req.body as {
       type?: string;
       amount?: number;
       account_id?: number | null;
       destination_account_id?: number | null;
+      debt_id?: number | null;
+      receivable_id?: number | null;
+      recurring_id?: number | null;
+      goal_id?: number | null;
     };
     if (body.type === 'transfer') {
       await assertTransferAllowed(
-        req.user!.id,
+        userId,
         body.account_id,
         Number(body.amount),
         undefined,
         body.destination_account_id,
       );
     }
+
     const transactionRepo = AppDataSource.getRepository(Transaction);
     const transaction = transactionRepo.create({
       ...(req.body as DeepPartial<Transaction>),
-      userId: req.user!.id,
+      userId,
+      consolidated_dates: null,
     });
+
+    // FEAT-04: repeated movements of the same month can be accumulated in a
+    // single row instead of adding more rows. Linked movements and transfers
+    // are never merged, and the user can disable this from Settings.
+    const userRepo = AppDataSource.getRepository(User);
+    const user = await userRepo.findOne({ where: { id: userId } });
+    const autoConsolidate = user?.auto_consolidate_transactions !== false;
+    const hasLinks = [body.debt_id, body.receivable_id, body.recurring_id, body.goal_id].some(
+      (value) => value != null,
+    );
+    const canAutoConsolidate =
+      autoConsolidate &&
+      !hasLinks &&
+      transaction.account_id != null &&
+      transaction.destination_account_id == null &&
+      ['expense', 'income'].includes(transaction.type) &&
+      String(transaction.description ?? '').trim().length > 0;
+
+    if (canAutoConsolidate) {
+      const candidate = await findAutoConsolidationCandidate(userId, transaction);
+      if (candidate) {
+        const newAmount = round2(Number(transaction.amount));
+        const newDate = dayOf(transaction.date);
+        const occurrences = appendOccurrence(
+          normalizeOccurrences(candidate),
+          newDate,
+          newAmount,
+        );
+        const latestDate = occurrences
+          .map((occurrence) => occurrence.date)
+          .sort()
+          .pop() ?? newDate;
+
+        candidate.amount = round2(Number(candidate.amount) + newAmount);
+        candidate.date = new Date(`${latestDate}T00:00:00`);
+        candidate.consolidated_dates = occurrences;
+        await transactionRepo.save(candidate);
+
+        // Only the newly registered amount affects the balance.
+        await applyCreate(userId, { ...candidate, amount: newAmount } as Transaction);
+
+        logger.info(
+          `Transaction ${candidate.id} auto-consolidated with a new movement (user ${userId})`,
+        );
+        res.status(200).json({
+          ...candidate,
+          merged: true,
+          grouped: occurrences.length,
+        });
+        return;
+      }
+
+      // First movement of this group: seed the occurrence history.
+      transaction.consolidated_dates = [
+        { date: dayOf(transaction.date), amount: round2(Number(transaction.amount)) },
+      ];
+    }
+
     await transactionRepo.save(transaction);
 
     // Incrementally adjust affected account balances
-    await applyCreate(req.user!.id, transaction);
+    await applyCreate(userId, transaction);
 
-    logger.info(`Transaction created: ${transaction.id} (user ${req.user!.id})`);
+    logger.info(`Transaction created: ${transaction.id} (user ${userId})`);
     res.status(201).json(transaction);
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * FEAT-04: consolidates several small/repetitive movements of the same type and
+ * account into a single summary transaction. The originals are deleted, so the
+ * number of rows drops while the net balance stays the same (each delete is
+ * reversed and the consolidated row is applied).
+ */
+router.post('/consolidate', async (req, res, next) => {
+  try {
+    const userId = req.user!.id;
+    const { ids, description, date, category, budget_type } = req.body ?? {};
+    if (!Array.isArray(ids) || ids.length < 2) {
+      throw new AppError('Selecciona al menos dos movimientos para agrupar', 400);
+    }
+
+    const uniqueIds = [...new Set(ids.map(Number).filter((id) => Number.isFinite(id) && id > 0))];
+    if (uniqueIds.length < 2) {
+      throw new AppError('Selecciona al menos dos movimientos válidos', 400);
+    }
+
+    const transactionRepo = AppDataSource.getRepository(Transaction);
+    const rows = await transactionRepo.find({ where: { id: In(uniqueIds), userId } });
+    if (rows.length !== uniqueIds.length) {
+      throw new AppError('Algunos movimientos no existen o no te pertenecen', 404);
+    }
+
+    const first = rows[0];
+    const accountId = first.account_id;
+    if (accountId == null) {
+      throw new AppError('Solo se pueden agrupar movimientos con una cuenta asignada', 400);
+    }
+
+    for (const row of rows) {
+      if (!['expense', 'income'].includes(row.type)) {
+        throw new AppError('Solo se pueden agrupar gastos o ingresos', 400);
+      }
+      if (row.type !== first.type) {
+        throw new AppError('Todos los movimientos deben ser del mismo tipo', 400);
+      }
+      if (row.account_id !== accountId) {
+        throw new AppError('Todos los movimientos deben pertenecer a la misma cuenta', 400);
+      }
+      if (row.destination_account_id != null) {
+        throw new AppError('No se pueden agrupar transferencias', 400);
+      }
+      if (row.debt_id || row.receivable_id || row.recurring_id || row.goal_id) {
+        throw new AppError(
+          'No se pueden agrupar movimientos vinculados a deudas, préstamos, recurrentes o metas',
+          400,
+        );
+      }
+    }
+
+    const total = Math.round(
+      (rows.reduce((sum, row) => sum + Number(row.amount), 0) + Number.EPSILON) * 100,
+    ) / 100;
+
+    const sameCategory = rows.every((row) => row.category === first.category);
+    const sameBudget = rows.every((row) => row.budget_type === first.budget_type);
+    const dayOfValue = (value: unknown): string =>
+      value instanceof Date
+        ? value.toISOString().slice(0, 10)
+        : String(value ?? '').slice(0, 10);
+    const latestDate = rows.map((row) => dayOfValue(row.date)).sort().pop() ?? dayOfValue(new Date());
+
+    const consolidated = transactionRepo.create({
+      date: date ? new Date(date) : new Date(`${latestDate}T00:00:00`),
+      description:
+        (description && String(description).trim()) ||
+        `Consolidado de ${rows.length} movimientos`,
+      amount: total,
+      type: first.type,
+      category:
+        category !== undefined
+          ? category || null
+          : sameCategory
+            ? first.category
+            : 'Consolidado',
+      budget_type:
+        budget_type !== undefined ? budget_type || null : sameBudget ? first.budget_type : null,
+      account_id: accountId,
+      destination_account_id: null,
+      notes: `Agrupación de ${rows.length} movimientos`,
+      consolidated_dates: mergeOccurrences(rows),
+      userId,
+    });
+    await transactionRepo.save(consolidated);
+    await applyCreate(userId, consolidated);
+
+    for (const row of rows) {
+      await transactionRepo.remove(row);
+      await applyDelete(userId, row);
+    }
+
+    logger.info(`Consolidated ${rows.length} transactions into ${consolidated.id} (user ${userId})`);
+    res.status(201).json({
+      transaction: consolidated,
+      grouped: rows.length,
+      total,
+    });
   } catch (error) {
     next(error);
   }
@@ -176,9 +395,28 @@ router.put('/:id', async (req, res, next) => {
     const oldDestId = transaction.destination_account_id;
     const oldTxn = { ...transaction } as Transaction;
 
-    Object.assign(transaction, req.body as DeepPartial<Transaction>, {
+    const {
+      consolidated_dates: rawOccurrences,
+      ...changes
+    } = req.body as DeepPartial<Transaction> & { consolidated_dates?: unknown };
+
+    Object.assign(transaction, changes as DeepPartial<Transaction>, {
       userId: req.user!.id,
     });
+
+    // FEAT-04: keep the grouped-movement detail coherent with the new total.
+    // An explicit payload wins (used to ungroup), otherwise the latest
+    // occurrence absorbs the difference so the sum always matches.
+    if (rawOccurrences !== undefined) {
+      transaction.consolidated_dates = parseOccurrences(rawOccurrences) ?? [];
+    } else if (transaction.consolidated_dates?.length) {
+      transaction.consolidated_dates = reconcileOccurrences(
+        normalizeOccurrences(transaction),
+        Number(transaction.amount),
+        dayOf(transaction.date),
+      );
+    }
+
     await transactionRepo.save(transaction);
 
     // Incrementally adjust: reverse old, apply new

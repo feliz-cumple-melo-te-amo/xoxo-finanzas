@@ -560,6 +560,123 @@ describe("reminders", () => {
     expect(reminders[0].amount).toBe(1200)
   })
 
+  it("creditReminders remembers the MSI payment after the cutoff passed", () => {
+    const accounts = [
+      account({
+        id: 4,
+        type: "credit",
+        is_active: true,
+        cutoff_day: 10,
+        payment_due_day: 16,
+        name: "MSI",
+      }),
+    ]
+    // Started in May (corte 10, pago 16): three paid months leave the 4th
+    // payment due on Aug 16. Today is Aug 15 and the cutoff (Aug 10) already
+    // passed, which used to push the reminder to September.
+    const installments = [
+      {
+        id: 1,
+        account_id: 4,
+        start_date: "2026-05-05",
+        status: "active",
+        monthly_amount: 100,
+        months_total: 12,
+        months_paid: 3,
+      } as ApiInstallment,
+    ]
+    const reminders = creditReminders(accounts, [], installments)
+    expect(reminders).toHaveLength(1)
+    expect(reminders[0].title).toContain("MSI")
+    expect(reminders[0].days).toBe(1)
+  })
+
+  it("creditReminders skips the MSI reminder when this month is paid", () => {
+    const accounts = [
+      account({
+        id: 4,
+        type: "credit",
+        is_active: true,
+        cutoff_day: 10,
+        payment_due_day: 16,
+      }),
+    ]
+    const installments = [
+      {
+        id: 1,
+        account_id: 4,
+        start_date: "2026-05-05",
+        status: "active",
+        monthly_amount: 100,
+        months_total: 12,
+        months_paid: 4,
+      } as ApiInstallment,
+    ]
+    expect(creditReminders(accounts, [], installments)).toHaveLength(0)
+  })
+
+  it("creditReminders flags an overdue unpaid MSI month", () => {
+    const accounts = [
+      account({
+        id: 4,
+        type: "credit",
+        is_active: true,
+        cutoff_day: 10,
+        payment_due_day: 16,
+      }),
+    ]
+    const installments = [
+      {
+        id: 1,
+        account_id: 4,
+        start_date: "2026-05-05",
+        status: "active",
+        monthly_amount: 100,
+        months_total: 12,
+        months_paid: 3,
+      } as ApiInstallment,
+    ]
+    const reminders = creditReminders(
+      accounts,
+      [],
+      installments,
+      new Date(2026, 7, 20),
+    )
+    expect(reminders).toHaveLength(1)
+    expect(reminders[0].days).toBe(-4)
+  })
+
+  it("creditReminders still shows the MSI payment with fresh charges in the period", () => {
+    const accounts = [
+      account({
+        id: 4,
+        type: "credit",
+        is_active: true,
+        cutoff_day: 10,
+        payment_due_day: 16,
+      }),
+    ]
+    const installments = [
+      {
+        id: 1,
+        account_id: 4,
+        start_date: "2026-05-05",
+        status: "active",
+        monthly_amount: 100,
+        months_total: 12,
+        months_paid: 3,
+      } as ApiInstallment,
+    ]
+    // Charge made after the last cutoff: its own statement is due in September,
+    // but the MSI payment is still due on Aug 16.
+    const txns = [
+      txn({ type: "expense", amount: 300, account_id: 4, date: "2026-08-12" }),
+    ]
+    const reminders = creditReminders(accounts, txns, installments)
+    expect(reminders).toHaveLength(1)
+    expect(reminders[0].days).toBe(1)
+  })
+
   it("creditReminders does not flag a fresh balance as overdue when the cut day already passed", () => {
     const accounts = [
       account({

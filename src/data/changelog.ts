@@ -15,16 +15,107 @@ export interface Release {
   items: ChangeItem[]
 }
 
+/** Versión pública de la aplicación. */
+export const APP_VERSION = '2.2'
+
 /** Versión actual de las notas. Al cambiarla, la modal de novedades vuelve a mostrarse. */
-export const CHANGELOG_VERSION = '1.3'
+export const CHANGELOG_VERSION = APP_VERSION
 
 export const CHANGELOG: Release[] = [
   {
-    version: '1.3',
+    version: APP_VERSION,
     date: '2026-12-14',
-    title: 'Saldos correctos y experiencia estable',
+    title: 'Versión 2.2: menos filas, más claridad',
     summary:
-      'Los préstamos y cobros ahora mueven el saldo de tus cuentas al instante, la sección Compartido deja de fallar y mejoramos el uso en móvil y en modo claro.',
+      'Esta versión agrupa automáticamente los movimientos repetidos del mismo mes y guarda el historial de fechas de cada grupo, con la opción de desactivar la agrupación desde Configuración.',
+    items: [
+      {
+        id: 'FEAT-04-AUTO',
+        kind: 'feature',
+        title: 'Agrupación automática de movimientos repetidos',
+        description:
+          'Al registrar un gasto o ingreso que coincide en nombre, cuenta, tipo, categoría y clasificación con otro del mismo mes, se suma a un solo movimiento en lugar de crear filas nuevas. Funciona también con los botones de Gastos Fijos.',
+      },
+      {
+        id: 'FEAT-04-DATES-HISTORY',
+        kind: 'feature',
+        title: 'Historial de fechas de cada grupo',
+        description:
+          'Los movimientos agrupados muestran un distintivo con el número de fechas acumuladas y el detalle de cada una. Al editar o eliminar se advierte que representa varios movimientos y el saldo de la cuenta se ajusta exactamente por la diferencia.',
+      },
+      {
+        id: 'FEAT-04-TOGGLE',
+        kind: 'feature',
+        title: 'Tú decides si se agrupan',
+        description:
+          'En Configuración puedes activar o desactivar la agrupación automática en cualquier momento. Si la desactivas, los movimientos se registran por separado y siempre puedes usar la agrupación manual de Transacciones.',
+      },
+    ],
+  },
+  {
+    version: '2.1',
+    date: '2026-12-14',
+    title: 'Versión 2.1: tu dashboard, tus reglas',
+    summary:
+      'Esta versión añade progreso visual de cobros, perfil con foto, botones de gastos fijos, actividad por cuenta, agrupación mensual de movimientos y una pantalla inicial personalizable.',
+    items: [
+      {
+        id: 'FEAT-01-PAYMENT-PROGRESS',
+        kind: 'feature',
+        title: 'Progreso de pagos en Deudas',
+        description:
+          'Cada préstamo por cobrar y cada deuda muestra una barra con el porcentaje y monto pagado, lo que falta y cuántos abonos se han registrado, incluyendo la fecha del último. Se actualiza al cobrar o editar.',
+      },
+      {
+        id: 'FEAT-03-PROFILE',
+        kind: 'feature',
+        title: 'Perfil con foto y menú rápido',
+        description:
+          'Toca tu avatar en la barra superior para abrir un menú con tus datos y accesos al perfil y al cierre de sesión. En Configuración puedes subir, cambiar o quitar tu foto; se guarda y aparece al recargar.',
+      },
+      {
+        id: 'FEAT-05-FIXED-EXPENSES',
+        kind: 'feature',
+        title: 'Botones de Gastos Fijos',
+        description:
+          'Crea botones grandes como “Café”, “Cigarro” o “Transporte” con monto, categoría y cuenta. Un toque registra el movimiento del día al instante. Puedes editarlos, reordenarlos o eliminarlos desde Administrar.',
+      },
+      {
+        id: 'FEAT-06-ACCOUNT-ACTIVITY',
+        kind: 'feature',
+        title: 'Actividad por cuenta',
+        description:
+          'La nueva gráfica de cash flow por cuenta muestra cuántos movimientos concentra cada cuenta en el periodo, con tooltip de ingresos, gastos y flujo neto. Se adapta al rango de meses seleccionado.',
+      },
+      {
+        id: 'FEAT-04-CONSOLIDATE',
+        kind: 'feature',
+        title: 'Agrupación mensual de movimientos',
+        description:
+          'Desde Transacciones puedes seleccionar gastos o ingresos pequeños y repetitivos de un mismo mes, cuenta y tipo, y convertirlos en un único movimiento resumen con confirmación previa. Los saldos se conservan.',
+      },
+      {
+        id: 'FEAT-07-DASHBOARD-LAYOUT',
+        kind: 'feature',
+        title: 'Pantalla inicial personalizable',
+        description:
+          'Con “Personalizar inicio” puedes reordenar y ocultar el asistente de IA, el resumen, gastos fijos, recordatorios, presupuesto, selector de periodo, gráficas, movimientos recientes y metas. Tu diseño se conserva al volver a entrar y puedes restablecerlo.',
+      },
+      {
+        id: 'FEAT-02-SHARED',
+        kind: 'feature',
+        title: 'Compartido completo',
+        description:
+          'Los módulos de Amigos, Cuentas compartidas, Préstamos entre amigos y Metas en común quedaron conectados de extremo a extremo, con permisos, aportaciones, historial, estados vacíos y datos persistidos.',
+      },
+    ],
+  },
+  {
+    version: '2.0',
+    date: '2026-12-14',
+    title: 'Versión 2.0: saldos correctos y experiencia estable',
+    summary:
+      'La versión 2.0 corrige los saldos de préstamos y cobros, estabiliza la sección Compartido y mejora el uso en móvil y en modo claro.',
     items: [
       {
         id: 'FIX-LOAN-BALANCE',
@@ -68,84 +159,12 @@ export const CHANGELOG: Release[] = [
         description:
           'La modal de registro de cobro usa colores del tema para notas y errores, con buen contraste tanto en modo claro como oscuro.',
       },
-    ],
-  },
-  {
-    version: '1.2',
-    date: '2026-10-12',
-    title: 'Integridad financiera y finanzas compartidas',
-    summary:
-      'Correcciones de exactitud en saldos, presupuestos y tarjetas, además del nuevo módulo de finanzas compartidas.',
-    items: [
       {
-        id: 'FEAT-02',
-        kind: 'feature',
-        title: 'Finanzas compartidas',
-        description:
-          'Nuevo módulo "Compartido": agrega amigos, crea cuentas en común (pozo), registra préstamos entre amigos y metas compartidas.',
-      },
-      {
-        id: 'FEAT-01',
-        kind: 'feature',
-        title: 'Modo oculto de importes',
-        description:
-          'Oculta todos los montos con un toque desde el ícono del ojo en la barra superior. No altera tus datos.',
-      },
-      {
-        id: 'BUG-01',
+        id: 'FIX-MSI-REMINDERS',
         kind: 'fix',
-        title: 'Registro de recurrentes descuenta del saldo',
+        title: 'Recordatorios de tarjetas con MSI',
         description:
-          'Al registrar un pago recurrente ahora sí se descuenta de la cuenta, usa la fecha efectiva y evita registros duplicados del mismo día.',
-      },
-      {
-        id: 'BUG-02',
-        kind: 'fix',
-        title: 'Rendimiento real de intereses',
-        description:
-          'El ajuste de rendimiento usa un cálculo incremental que respeta tus ajustes manuales y ahora permite rendimientos negativos (pérdidas).',
-      },
-      {
-        id: 'BUG-03',
-        kind: 'fix',
-        title: 'Saldo de tarjetas de crédito estable',
-        description:
-          'Los ajustes de interés ya no modifican el saldo de las tarjetas de crédito; su deuda sigue derivándose de las transacciones y MSI.',
-      },
-      {
-        id: 'BUG-04',
-        kind: 'fix',
-        title: 'Cálculo de intereses en tarjetas',
-        description:
-          'Se evita que las tarjetas de crédito reciban ajustes de rendimiento que descuadraban su deuda pendiente.',
-      },
-      {
-        id: 'BUG-05',
-        kind: 'fix',
-        title: 'Recordatorios de tarjetas precisos',
-        description:
-          'El recordatorio de pago usa la deuda real pendiente (incluyendo compras a meses) en lugar de un estimado.',
-      },
-      {
-        id: 'BUG-06',
-        kind: 'fix',
-        title: 'Paginación en móvil',
-        description:
-          'La paginación de transacciones se adapta a pantallas pequeñas con elipsis, sin encimarse y conservando la navegación.',
-      },
-      {
-        id: 'BUG-07',
-        kind: 'fix',
-        title: 'Gráfica de interés teórico por cuenta',
-        description:
-          'La gráfica de rendimiento teórico ahora muestra barras apiladas por cuenta, con leyenda y total.',
-      },
-      {
-        id: 'BUG-08',
-        kind: 'fix',
-        title: 'Gastos sin categoría en presupuestos',
-        description:
-          'El desglose de presupuesto incluye una fila "Sin categoría" con el gasto del periodo que no tiene categoría asignada.',
+          'Las tarjetas con compras a meses muestran su recordatorio de pago aunque no tengan otros gastos en el periodo, y desaparece al pagar la mensualidad correspondiente.',
       },
     ],
   },

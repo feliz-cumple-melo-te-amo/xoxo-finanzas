@@ -27,6 +27,43 @@ beforeEach(() => {
 });
 
 describe("friend invitations", () => {
+  it("includes a friend's avatar URL in the friends list", async () => {
+    const avatar = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD";
+    const friendshipRepo = {
+      find: vi.fn().mockResolvedValue([{
+        id: 8,
+        requester_id: 1,
+        addressee_id: 2,
+        status: "accepted",
+        created_at: new Date("2026-01-02T00:00:00.000Z"),
+        responded_at: new Date("2026-01-02T00:00:00.000Z"),
+      }]),
+    };
+    const userRepo = {
+      find: vi.fn().mockResolvedValue([{
+        id: 2,
+        username: "ana",
+        email: "ana@example.com",
+        avatar_url: avatar,
+      }]),
+    };
+    getRepository.mockImplementation((entity) => {
+      if (entity === Friendship) return friendshipRepo as never;
+      if (entity === User) return userRepo as never;
+      return {} as never;
+    });
+
+    const app = buildApp(friendsRouter);
+    const res = await request(app)
+      .get("/")
+      .set("Authorization", `Bearer ${makeToken(1)}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.friends[0].user.avatar_url).toBe(avatar);
+    expect(res.body.friends[0].user.name).toBe("ana");
+    expect(res.body.friends[0].user.email).toBe("ana@example.com");
+  });
+
   it("rejects inviting yourself (400)", async () => {
     const userRepo = { findOne: vi.fn().mockResolvedValue({ id: 1, username: "me", is_active: true }) };
     getRepository.mockImplementation((entity) => (entity === User ? (userRepo as never) : ({} as never)));

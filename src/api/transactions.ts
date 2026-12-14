@@ -1,4 +1,10 @@
-import { getToken } from './auth'
+import { getToken, handleUnauthorized } from './auth'
+
+export interface TransactionOccurrence {
+  /** Día del movimiento agrupado (`YYYY-MM-DD`). */
+  date: string
+  amount: number
+}
 
 export interface ApiTransaction {
   id: number
@@ -11,6 +17,15 @@ export interface ApiTransaction {
   account_id: number | null
   destination_account_id: number | null
   userId: number
+  /**
+   * FEAT-04: movimiento(s) acumulados en esta fila. `null` en registros
+   * históricos o creados con la agrupación automática desactivada.
+   */
+  consolidated_dates?: TransactionOccurrence[] | null
+  /** Presente cuando el POST fusionó el movimiento en un grupo existente. */
+  merged?: boolean
+  /** Número de movimientos del grupo tras el POST. */
+  grouped?: number
   [key: string]: unknown
 }
 
@@ -35,6 +50,7 @@ async function request<T>(
 
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
+    handleUnauthorized(res.status)
     throw new Error(data.error || 'Ocurrió un error, intenta de nuevo')
   }
   return data as T
@@ -74,8 +90,27 @@ export async function fetchTransactions(): Promise<ApiTransaction[]> {
   const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {}
   const res = await fetch(`${API_URL}/transactions`, { headers })
   if (!res.ok) {
+    handleUnauthorized(res.status)
     const data = await res.json().catch(() => ({}))
     throw new Error(data.error || 'Error al cargar transacciones')
   }
   return res.json() as Promise<ApiTransaction[]>
+}
+
+export interface ConsolidateInput {
+  ids: number[]
+  description?: string
+  date?: string
+  category?: string | null
+  budget_type?: string | null
+}
+
+/** FEAT-04: groups several movements into a single summary transaction. */
+export async function consolidateTransactions(
+  body: ConsolidateInput,
+): Promise<{ transaction: ApiTransaction; grouped: number; total: number }> {
+  return request<{ transaction: ApiTransaction; grouped: number; total: number }>(
+    '/transactions/consolidate',
+    { method: 'POST', body },
+  )
 }

@@ -40,7 +40,7 @@ router.get('/', async (req, res, next) => {
     });
 
     const otherIds = rows.map((r) => (r.requester_id === userId ? r.addressee_id : r.requester_id));
-    const userList = await usersByIds(otherIds);
+    const userList = await usersByIds(otherIds, true);
     const users = new Map(userList.map((u) => [u.id, u]));
 
     const friends: FriendshipView[] = [];
