@@ -28,14 +28,20 @@ export default function Header({
 }) {
   return (
     <header
-      className="h-14 flex items-center gap-4 px-4 flex-shrink-0"
+      className="flex items-center gap-4 flex-shrink-0"
       style={{
         position: 'fixed',
         top: 0,
         left: sidebarOffset,
         right: 0,
         zIndex: 40,
+        // Keep the 56px content row below the notch/status bar. Using only
+        // `paddingTop` with a fixed height squeezed the buttons into the
+        // unsafe area (BUG-05).
+        height: 'calc(3.5rem + env(safe-area-inset-top))',
         paddingTop: 'env(safe-area-inset-top)',
+        paddingLeft: 'calc(1rem + env(safe-area-inset-left))',
+        paddingRight: 'calc(1rem + env(safe-area-inset-right))',
         borderBottom: '1px solid var(--border)',
         background: 'var(--header-bg)',
         backdropFilter: 'blur(20px)',

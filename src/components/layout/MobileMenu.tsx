@@ -14,14 +14,23 @@ export default function MobileMenu({ open, active, onSelect, onClose, onLogout, 
   return (
     <div className="fixed inset-0 z-50 sm:hidden">
       <div className="absolute inset-0" style={{ background: 'var(--modal-backdrop)', backdropFilter: 'blur(4px)' }} onClick={onClose} />
-      <div className="absolute left-0 top-0 bottom-0 w-72 glass animate-slide-left flex flex-col" style={{ background: 'var(--sidebar-bg)' }}>
+      <div
+        className="absolute left-0 top-0 bottom-0 w-72 glass animate-slide-left flex flex-col"
+        style={{
+          background: 'var(--sidebar-bg)',
+          paddingTop: 'env(safe-area-inset-top)',
+          paddingLeft: 'env(safe-area-inset-left)',
+          paddingBottom: 'env(safe-area-inset-bottom)',
+          maxWidth: 'calc(100vw - env(safe-area-inset-left))',
+        }}
+      >
         <div className="p-5 flex items-center justify-between" style={{ borderBottom: '1px solid var(--border)' }}>
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'linear-gradient(135deg,#7C3AED,#5B21B6)' }}>
               <TrendingUp size={16} color="white" />
             </div>
             <div>
-              <p className="font-bold text-sm" style={{ color: 'var(--text-1)' }}>FinanceAI</p>
+              <p className="font-bold text-sm" style={{ color: 'var(--text-1)' }}>XOXO Finanzas</p>
               <p className="text-xs" style={{ color: 'var(--text-3)' }}>{userName || 'Usuario'}</p>
             </div>
           </div>

@@ -73,7 +73,12 @@ export default function App() {
     }
   })
   const [screen, setScreen] = useState<ScreenId>(screenFromPath)
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(
+    () => typeof window === 'undefined' || window.innerWidth >= 768,
+  )
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 768,
+  )
   const [darkMode, setDarkMode] = useState(() => {
     try {
       const stored = localStorage.getItem('financeai.darkMode')
@@ -306,8 +311,13 @@ export default function App() {
   }
 
   useEffect(() => {
-    // Responsive: collapse sidebar on mobile
-    const check = () => { if (window.innerWidth < 768) setSidebarOpen(false) }
+    // Responsive: collapse sidebar on mobile and avoid the initial 220px
+    // offset that pushed the content off-screen on phones (BUG-05).
+    const check = () => {
+      const mobile = window.innerWidth < 768
+      setIsMobile(mobile)
+      if (mobile) setSidebarOpen(false)
+    }
     check()
     window.addEventListener('resize', check)
     return () => window.removeEventListener('resize', check)
@@ -371,7 +381,7 @@ export default function App() {
   }
 
   // Calcular el offset del sidebar para el header y el contenido
-  const sidebarWidth = sidebarOpen ? 220 : 0
+  const sidebarWidth = !isMobile && sidebarOpen ? 220 : 0
 
   return (
     <div style={{ background: 'var(--bg)', minHeight: '100vh' }}>
@@ -417,12 +427,12 @@ export default function App() {
 
           {/* Main content con margen para el sidebar */}
           <main 
-            className="flex-1 overflow-y-auto p-4 sm:p-6 relative" 
+            className="app-main flex-1 overflow-y-auto p-4 sm:p-6 relative" 
             style={{ 
               paddingBottom: 'calc(80px + env(safe-area-inset-bottom))',
               marginLeft: sidebarWidth,
               transition: 'margin-left 0.3s ease',
-              minHeight: 'calc(100vh - 56px)',
+              minHeight: 'calc(100dvh - 56px - env(safe-area-inset-top))',
               width: '100%',
               maxWidth: '100%',
             }}

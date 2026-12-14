@@ -11,7 +11,13 @@ export default function MobileNav({ active, setActive }: {
   return (
     <nav
       className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around px-2 py-2 sm:hidden"
-      style={{ background: 'var(--nav-bg)', borderTop: '1px solid var(--border)', paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}
+      style={{
+        background: 'var(--nav-bg)',
+        borderTop: '1px solid var(--border)',
+        paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))',
+        paddingLeft: 'calc(0.5rem + env(safe-area-inset-left))',
+        paddingRight: 'calc(0.5rem + env(safe-area-inset-right))',
+      }}
     >
       {items.map(item => {
         const Icon = item.icon

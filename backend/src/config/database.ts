@@ -19,6 +19,8 @@ import { PeerLoanPayment } from '../models/PeerLoanPayment';
 import { SharedGoal } from '../models/SharedGoal';
 import { SharedGoalContribution } from '../models/SharedGoalContribution';
 import { ActivityLog } from '../models/ActivityLog';
+import { TermsAndPasswordReset1724812800000 } from '../migrations/1724812800000-TermsAndPasswordReset';
+import { SharedFinance1730500000000 } from '../migrations/1730500000000-SharedFinance';
 
 const entities = [
   Account,
@@ -43,6 +45,13 @@ const entities = [
   ActivityLog,
 ];
 
+// Imported explicitly instead of using a glob so they are also registered in
+// Vercel's bundled serverless function, where `src/migrations/*.ts` does not
+// exist at runtime. Both migrations are idempotent (`IF NOT EXISTS`) and are
+// executed automatically on the first connection so production schemas created
+// from an older `supabase/schema.sql` get the shared-finance tables (BUG-04).
+const migrations = [TermsAndPasswordReset1724812800000, SharedFinance1730500000000];
+
 const databaseUrl = process.env.DATABASE_URL;
 const isSupabase = databaseUrl?.includes('supabase.co') ?? false;
 const sslEnabled =
@@ -60,7 +69,8 @@ export const AppDataSource = new DataSource(
           process.env.NODE_ENV === 'development' ||
           process.env.TYPEORM_LOGGING === 'true',
         entities,
-        migrations: ['src/migrations/*.ts'],
+        migrations,
+        migrationsRun: true,
       }
     : {
         type: 'postgres',
@@ -72,7 +82,8 @@ export const AppDataSource = new DataSource(
         synchronize: process.env.NODE_ENV === 'development',
         logging: process.env.NODE_ENV === 'development',
         entities,
-        migrations: ['src/migrations/*.ts'],
+        migrations,
+        migrationsRun: true,
         subscribers: ['src/subscribers/*.ts'],
       },
 );

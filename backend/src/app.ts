@@ -19,8 +19,27 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false
 }));
 app.use(compression());
+
+// Orígenes permitidos para llamar a la API desde el navegador.
+// En desarrollo se acepta cualquier origen para que funcionen las previews
+// (127.0.0.1, IPs de LAN, proxies de la plataforma) sin editar .env.
+// En producción solo se permite la lista explícita de CORS_ORIGINS.
+const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3000,http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+const isProduction = process.env.NODE_ENV === 'production';
+
 app.use(cors({
-  origin: process.env.CORS_ORIGINS?.split(',') || ['http://localhost:3000', 'http://localhost:5173'],
+  origin(origin, callback) {
+    // Sin Origin: curl, health checks y peticiones mismo-origen.
+    if (!origin || !isProduction || allowedOrigins.includes(origin)) {
+      callback(null, true);
+      return;
+    }
+    logger.warn(`CORS blocked origin: ${origin}`);
+    callback(null, false);
+  },
   credentials: true
 }));
 app.use(express.json({ limit: '1mb' }));

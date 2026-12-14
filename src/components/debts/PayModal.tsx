@@ -95,9 +95,9 @@ export default function PayModal({
           <p
             className="text-xs mb-4 px-3 py-2 rounded-lg"
             style={{
-              background: "rgba(124,58,237,0.1)",
-              border: "1px solid rgba(124,58,237,0.25)",
-              color: "#C4B5FD",
+              background: "var(--note-bg)",
+              border: "1px solid var(--note-border)",
+              color: "var(--note-text)",
             }}
           >
             {note}
@@ -199,8 +199,8 @@ export default function PayModal({
             <label
               className="flex items-start gap-3 px-4 py-3 rounded-xl cursor-pointer"
               style={{
-                background: "rgba(139,92,246,0.08)",
-                border: "1px solid rgba(139,92,246,0.25)",
+                background: "var(--note-bg)",
+                border: "1px solid var(--note-border)",
               }}
             >
               <input
@@ -209,7 +209,7 @@ export default function PayModal({
                 onChange={(e) => setIncludeMsi(e.target.checked)}
                 className="mt-0.5 w-4 h-4 accent-purple-600"
               />
-              <span className="text-xs" style={{ color: "#C4B5FD" }}>
+              <span className="text-xs" style={{ color: "var(--note-text)" }}>
                 Este monto incluye las mensualidades de las compras a meses
                 (MSI)
               </span>
@@ -221,9 +221,9 @@ export default function PayModal({
           <div
             className="mt-3 px-3 py-2 rounded-lg text-xs"
             style={{
-              background: "rgba(239,68,68,0.12)",
-              border: "1px solid rgba(239,68,68,0.3)",
-              color: "#F87171",
+              background: "var(--danger-bg)",
+              border: "1px solid var(--danger-border)",
+              color: "var(--danger-text)",
             }}
           >
             {error}

@@ -16,9 +16,60 @@ export interface Release {
 }
 
 /** Versión actual de las notas. Al cambiarla, la modal de novedades vuelve a mostrarse. */
-export const CHANGELOG_VERSION = '1.2'
+export const CHANGELOG_VERSION = '1.3'
 
 export const CHANGELOG: Release[] = [
+  {
+    version: '1.3',
+    date: '2026-12-14',
+    title: 'Saldos correctos y experiencia estable',
+    summary:
+      'Los préstamos y cobros ahora mueven el saldo de tus cuentas al instante, la sección Compartido deja de fallar y mejoramos el uso en móvil y en modo claro.',
+    items: [
+      {
+        id: 'FIX-LOAN-BALANCE',
+        kind: 'fix',
+        title: 'Los préstamos descuentan de tu cuenta',
+        description:
+          'Al registrar un préstamo otorgado, el monto se descuenta de la cuenta de origen y el movimiento queda vinculado al préstamo.',
+      },
+      {
+        id: 'FIX-COLLECT-BALANCE',
+        kind: 'fix',
+        title: 'Los cobros suman a tu cuenta',
+        description:
+          'Al registrar un cobro (total o parcial), el importe se suma a la cuenta elegida y el saldo pendiente del préstamo disminuye. Ya no se permiten cobros mayores a lo pendiente.',
+      },
+      {
+        id: 'FIX-EDIT-LOAN',
+        kind: 'fix',
+        title: 'Editar un préstamo actualiza su movimiento',
+        description:
+          'Al cambiar el monto, la fecha, la persona o la cuenta de un préstamo, la transacción vinculada se sincroniza y los saldos se recalculan sin duplicados.',
+      },
+      {
+        id: 'FIX-SHARED-SECTION',
+        kind: 'fix',
+        title: 'Sección Compartido estable',
+        description:
+          'Se completó el esquema de finanzas compartidas en producción y las tablas se crean automáticamente al iniciar, evitando el error 500 en Amigos, Cuentas, Préstamos y Metas.',
+      },
+      {
+        id: 'FIX-MOBILE-NOTCH',
+        kind: 'fix',
+        title: 'Móvil a salvo del notch',
+        description:
+          'La barra superior, el menú lateral y el contenido respetan las áreas seguras (notch y esquinas); los botones vuelven a ser visibles y presionables en iPhone y pantallas similares.',
+      },
+      {
+        id: 'FIX-LIGHT-MODAL',
+        kind: 'fix',
+        title: 'Modal de cobro en modo claro',
+        description:
+          'La modal de registro de cobro usa colores del tema para notas y errores, con buen contraste tanto en modo claro como oscuro.',
+      },
+    ],
+  },
   {
     version: '1.2',
     date: '2026-10-12',

@@ -53,6 +53,13 @@
 
   --modal-backdrop: rgba(0,0,0,0.7);
 
+  --note-bg: rgba(124,58,237,0.1);
+  --note-border: rgba(124,58,237,0.25);
+  --note-text: #C4B5FD;
+  --danger-text: #F87171;
+  --danger-bg: rgba(239,68,68,0.12);
+  --danger-border: rgba(239,68,68,0.3);
+
   --nebula-1: rgba(124,58,237,0.15);
   --nebula-2: rgba(6,214,160,0.1);
   --nebula-3: rgba(59,130,246,0.08);
@@ -96,6 +103,13 @@
 
   --modal-backdrop: rgba(0,0,0,0.4);
 
+  --note-bg: rgba(124,58,237,0.08);
+  --note-border: rgba(124,58,237,0.2);
+  --note-text: #6D28D9;
+  --danger-text: #B91C1C;
+  --danger-bg: rgba(239,68,68,0.08);
+  --danger-border: rgba(239,68,68,0.25);
+
   --nebula-1: rgba(124,58,237,0.06);
   --nebula-2: rgba(6,214,160,0.05);
   --nebula-3: rgba(59,130,246,0.04);
@@ -123,6 +137,20 @@ body {
   padding: 0;
   overflow-x: hidden;
   transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+/* Keep the main content inside the safe area on notched devices (landscape)
+   without losing the responsive 1rem/1.5rem padding (BUG-05). */
+.app-main {
+  padding-left: calc(1rem + env(safe-area-inset-left));
+  padding-right: calc(1rem + env(safe-area-inset-right));
+}
+
+@media (min-width: 640px) {
+  .app-main {
+    padding-left: calc(1.5rem + env(safe-area-inset-left));
+    padding-right: calc(1.5rem + env(safe-area-inset-right));
+  }
 }
 
 ::-webkit-scrollbar {
