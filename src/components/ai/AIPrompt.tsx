@@ -30,7 +30,7 @@ export default function AIPrompt({ onOpenChat }: { onOpenChat: (msg?: string) =>
           value={val}
           onChange={e => { setVal(e.target.value); setExpanded(e.target.value.length > 3) }}
           onKeyDown={handleKeyDown}
-          placeholder="🗣️ ¿Qué quieres hacer hoy? Ej: 'Registra $200 en comida con BBVA'"
+          placeholder="¿Qué quieres hacer hoy? Ej: 'Registra $200 en comida con BBVA'"
           rows={expanded ? 3 : 1}
           className="flex-1 bg-transparent text-sm resize-none"
           style={{ color: 'var(--text-1)', outline: 'none', lineHeight: '1.5' }}

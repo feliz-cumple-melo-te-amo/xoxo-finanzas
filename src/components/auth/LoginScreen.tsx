@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Eye, EyeOff, TrendingUp } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import StarField from '@/components/ui/StarField'
 import LegalModal from '@/components/ui/LegalModal'
 import ForgotPasswordModal from '@/components/auth/ForgotPasswordModal'
@@ -46,9 +46,11 @@ export default function LoginScreen({
 
       <div className="glass-light rounded-2xl p-8 w-full max-w-md relative z-10 animate-slide-up" style={{ border: '1px solid rgba(124,58,237,0.2)' }}>
         <div className="flex flex-col items-center mb-8">
-          <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-3 animate-pulse-glow" style={{ background: 'linear-gradient(135deg, #7C3AED, #5B21B6)' }}>
-            <TrendingUp size={28} color="white" />
-          </div>
+          <img
+            src="/app.jpeg"
+            alt="XOXO Finanzas"
+            className="w-14 h-14 rounded-2xl object-cover mb-3 animate-pulse-glow"
+          />
           <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--text-1)' }}>XOXO Finanzas</h1>
           <p className="text-sm mt-1" style={{ color: 'var(--text-2)' }}>Finanzas inteligentes</p>
         </div>

@@ -94,7 +94,7 @@ export default function FixedExpenseButtons({
       setItems(list)
       setError(null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Error al cargar gastos fijos")
+      setError(e instanceof Error ? e.message : "Error al cargar gastos rápidos")
     } finally {
       setLoading(false)
     }
@@ -176,7 +176,7 @@ export default function FixedExpenseButtons({
       >
         <div className="flex items-center justify-between gap-2 mb-4 flex-wrap">
           <div>
-            <h3 className="text-base font-semibold">Gastos Fijos</h3>
+            <h3 className="text-base font-semibold">Gastos Rápidos</h3>
             <p className="text-xs mt-0.5" style={{ color: "var(--text-3)" }}>
               Toca un botón para registrar un movimiento rápido. 
             </p>
@@ -224,7 +224,7 @@ export default function FixedExpenseButtons({
             style={{ background: "var(--card-subtle)", border: "1px dashed var(--border)" }}
           >
             <p className="text-sm" style={{ color: "var(--text-2)" }}>
-              Aún no tienes botones de gastos fijos.
+              Aún no tienes botones de gastos rápidos.
             </p>
             <p className="text-xs mt-1 mb-3" style={{ color: "var(--text-3)" }}>
               Crea accesos como “Café”, “Cigarro” o “Transporte” para registrarlos con un toque.

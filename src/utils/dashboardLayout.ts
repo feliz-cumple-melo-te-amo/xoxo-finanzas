@@ -23,7 +23,7 @@ export interface DashboardWidgetMeta {
 export const DASHBOARD_WIDGETS: DashboardWidgetMeta[] = [
   { id: 'ai', label: 'Asistente de IA', description: 'Pregunta rápido y abre el chat con Finanzas IA' },
   { id: 'summary', label: 'Resumen financiero', description: 'Tarjetas de patrimonio, liquidez, deudas e inversiones' },
-  { id: 'fixed', label: 'Gastos fijos', description: 'Botones de acceso rápido' },
+  { id: 'fixed', label: 'Gastos rápidos', description: 'Botones de acceso rápido' },
   { id: 'reminders', label: 'Recordatorios', description: 'Pagos y eventos próximos' },
   { id: 'budget', label: 'Presupuesto', description: 'Avance de la regla 50/30/20' },
   { id: 'period', label: 'Selector de periodo', description: 'Rango de fechas para las gráficas' },

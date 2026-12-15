@@ -46,7 +46,7 @@ export const CHANGELOG: Release[] = [
       {
         id: 'FEAT-05-FIXED-EXPENSES',
         kind: 'feature',
-        title: 'Gastos Fijos con un solo toque',
+        title: 'Gastos Rápidos con un solo toque',
         description:
           'Crea accesos rápidos con monto, categoría y cuenta para registrar gastos frecuentes al instante.',
       },
@@ -71,7 +71,7 @@ export const CHANGELOG: Release[] = [
     date: '2026-12-14',
     title: 'Versión 2.1: tu dashboard, tus reglas',
     summary:
-      'Esta versión añade progreso visual de cobros, perfil con foto, botones de gastos fijos, actividad por cuenta, agrupación mensual de movimientos y una pantalla inicial personalizable.',
+      'Esta versión añade progreso visual de cobros, perfil con foto, botones de gastos rápidos, actividad por cuenta, agrupación mensual de movimientos y una pantalla inicial personalizable.',
     items: [
       {
         id: 'FEAT-01-PAYMENT-PROGRESS',
@@ -90,7 +90,7 @@ export const CHANGELOG: Release[] = [
       {
         id: 'FEAT-05-FIXED-EXPENSES',
         kind: 'feature',
-        title: 'Botones de Gastos Fijos',
+        title: 'Botones de Gastos Rápidos',
         description:
           'Crea botones grandes como “Café”, “Cigarro” o “Transporte” con monto, categoría y cuenta. Un toque registra el movimiento del día al instante. Puedes editarlos, reordenarlos o eliminarlos desde Administrar.',
       },
@@ -113,7 +113,7 @@ export const CHANGELOG: Release[] = [
         kind: 'feature',
         title: 'Pantalla inicial personalizable',
         description:
-          'Con “Personalizar inicio” puedes reordenar y ocultar el asistente de IA, el resumen, gastos fijos, recordatorios, presupuesto, selector de periodo, gráficas, movimientos recientes y metas. Tu diseño se conserva al volver a entrar y puedes restablecerlo.',
+          'Con “Personalizar inicio” puedes reordenar y ocultar el asistente de IA, el resumen, gastos rápidos, recordatorios, presupuesto, selector de periodo, gráficas, movimientos recientes y metas. Tu diseño se conserva al volver a entrar y puedes restablecerlo.',
       },
       {
         id: 'FEAT-02-SHARED',
