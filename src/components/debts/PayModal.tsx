@@ -2,6 +2,12 @@ import { useState } from "react"
 import { X } from "lucide-react"
 import type { ApiAccount } from "@/api/accounts"
 
+const formatBalance = (value: number) =>
+  new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(value) || 0)
+
 export interface PayModalData {
   amount: number
   account_id: number | null
@@ -148,7 +154,7 @@ export default function PayModal({
               >
                 {accounts.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.name}
+                    {a.name} · ${formatBalance(Number(a.initial_balance))}
                   </option>
                 ))}
               </select>

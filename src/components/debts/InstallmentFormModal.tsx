@@ -211,7 +211,7 @@ export default function InstallmentFormModal({
             style={{
               background: "rgba(124,58,237,0.1)",
               border: "1px solid rgba(124,58,237,0.25)",
-              color: "#C4B5FD",
+              color: "var(--text-1)",
             }}
           >
             Total:{" "}

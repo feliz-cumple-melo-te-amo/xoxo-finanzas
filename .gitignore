@@ -20,3 +20,6 @@ backend/sql/
 .vercel/
 .next/
 FEATURES_V1.md
+.env
+.env.production
+CONTEXT.md

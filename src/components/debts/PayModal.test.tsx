@@ -3,9 +3,27 @@ import { render, screen } from "@testing-library/react"
 import PayModal from "./PayModal"
 import type { ApiAccount } from "@/api/accounts"
 
-const accounts = [{ id: 1, name: "Débito" } as ApiAccount]
+const accounts = [
+  { id: 1, name: "Débito", initial_balance: 1250.5 } as ApiAccount,
+]
 
 describe("PayModal (registro de cobro)", () => {
+  it("muestra el nombre y saldo con separadores de miles", () => {
+    render(
+      <PayModal
+        open
+        title="Cobrar a Ana"
+        accounts={accounts}
+        requireAccount
+        submitLabel="Registrar Cobro"
+        onClose={vi.fn()}
+        onSubmit={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole("option", { name: "Débito · $1,250.50" })).toBeTruthy()
+  })
+
   it("uses theme tokens for the note so light mode stays readable (BUG-06)", () => {
     render(
       <PayModal
