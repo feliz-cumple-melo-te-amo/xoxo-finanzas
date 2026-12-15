@@ -67,7 +67,7 @@ Todas las entidades: PK serial `id`, `@CreateDateColumn`/`@UpdateDateColumn`, y 
 |---|---|---|
 | User | `users` | `username`, `email`, `password_hash` (bcrypt cost 12), `monthly_income`, `currency`, `notifications_enabled`, `accepted_terms`, `terms_version`, `accepted_at`, `ai_consent`. |
 | Account | `accounts` | `type` (`debit/credit/cash/savings/investment`), **`initial_balance`**, `credit_limit`, `interest_rate`, `last_interest_at`, `cutoff_day`, `payment_due_day`, `is_active`. |
-| Transaction | `transactions` | `date`, `description`, `amount` (positivo), `type` (`income/expense/transfer/debt_payment/receivable/investment/adjustment`), `category`, `budget_type` (`need/want/save`), `account_id`, `destination_account_id`, `debt_id`, `receivable_id`, `recurring_id`, `goal_id`. |
+| Transaction | `transactions` | `date`, `description`, `amount` (positivo), `type` (`income/expense/transfer/debt_payment/receivable/investment/adjustment`), `category`, `budget_type` (`need/want/save`), `account_id`, `destination_account_id`, `debt_id`, `receivable_id`, `recurring_id`, `goal_id`, `consolidated_dates` (JSONB con `[{date, amount}]` de los movimientos agrupados; `null` en filas históricas). |
 | Budget | `budgets` | `month`, `budget_type`, `category`, `percentage`, `target_amount`. |
 | Goal | `goals` | `name`, `target_amount`, `current_amount`, `target_date`, `priority`, `account_id`. |
 | Debt | `debts` | `name`, `creditor`, `type`, `original_amount`, `paid_amount`, `interest_rate`, `account_id`, `start_date`, `due_date`, `status`. |
@@ -294,6 +294,47 @@ Aunque se llama "initial", almacena el **saldo vivo** de la cuenta.
   recordatorio de la fecha más próxima. Así una tarjeta con compras a meses recuerda su pago aunque no tenga
   otros gastos en el periodo y desaparece al marcar la mensualidad como pagada. Pruebas nuevas en
   `src/utils/dashboardCalc.test.ts`.
+
+### Fase 6 — FEAT-04 agrupación automática de movimientos (completada)
+
+- **Preferencia:** `users.auto_consolidate_transactions` (BOOLEAN, default `true`) en `backend/src/models/User.ts`
+  y migración `1730700000000-AutoConsolidateTransactions.ts`. Se expone/edita en `GET/PUT /settings` y en el
+  interruptor «Agrupación automática» de `src/features/Settings.tsx`. Si está apagada, cada movimiento se
+  guarda por separado y `consolidated_dates` queda en `null`.
+- **Registro automático (`POST /transactions`):** con la preferencia activa y para movimientos planos
+  (`expense`/`income`, con cuenta, sin cuenta destino ni vínculos a deuda/préstamo/recurrente/meta), busca
+  una fila del mismo mes/año que coincida en `type`, `account_id`, `category`, `budget_type` y descripción
+  normalizada (`trim` + minúsculas, helper `sameDescription`). Si existe, **no inserta otra fila**: suma el
+  monto, agrega la fecha al arreglo `consolidated_dates`, actualiza `date` a la fecha más reciente y llama a
+  `applyCreate` solo con el `nuevo_monto` (delta). Si no existe, crea la fila y siembra
+  `consolidated_dates=[{date, amount}]`. Transfers y movimientos vinculados nunca se agrupan.
+- **Datos:** `Transaction.consolidated_dates` (JSONB) guarda `[{date: 'YYYY-MM-DD', amount: number}]`, con
+  fechas ordenadas y duplicados permitidos para dos movimientos el mismo día. `normalizeOccurrences` cae a
+  `date`+`amount` cuando la columna es `null` (retrocompatibilidad). Editores en
+  `backend/src/services/transactionOccurrences.ts` y espejo de lectura en
+  `src/utils/transactionOccurrences.ts`.
+- **Edición/eliminación:** `PUT /transactions/:id` reconcilia el detalle al cambiar el total (la última
+  ocurrencia absorbe la diferencia; si el total es menor que el resto, colapsa el grupo) y acepta
+  `consolidated_dates` explícito para desagrupar. `DELETE` revierte el total completo vía `applyDelete`.
+  La UI advierte que la fila representa varios movimientos y muestra las fechas.
+- **Agrupación manual:** `POST /transactions/consolidate` + `src/components/transactions/ConsolidateModal.tsx`
+  siguen disponibles. Crean una fila resumen con `mergeOccurrences(rows)`, aplican su alta y luego eliminan
+  y revierten cada original, conservando el saldo neto. Solo aceptan el mismo tipo/cuenta y movimientos sin
+  vínculos.
+- **UI:** badge con número de movimientos y tooltip de fechas en `src/features/Transactions.tsx`; aviso en
+  `AddTransactionModal.tsx`; toasts distintos cuando el POST devuelve `merged` (también en
+  `FixedExpenseButtons.tsx`). Los botones de Gastos Fijos usan `POST /transactions`, por lo que se agrupan
+  igual que el registro manual.
+- **Novedades:** `src/data/changelog.ts` versión 3.0 con agrupación automática, historial de fechas,
+  gastos fijos y correcciones críticas de préstamos, cobros y Compartido; al subir `CHANGELOG_VERSION`
+  reaparece la modal.
+- **Pruebas:** `backend/src/services/transactionOccurrences.test.ts`,
+  `backend/src/routes/transactions.autoConsolidate.test.ts`,
+  `backend/src/routes/transactions.consolidate.test.ts`,
+  `backend/src/routes/settings.test.ts`, `src/utils/transactionOccurrences.test.ts` y
+  `src/components/transactions/AddTransactionModal.test.tsx`.
+- **Regla de integridad:** al fusionar solo se aplica el delta del nuevo movimiento; nunca se vuelve a
+  sumar el total previo. No cambiar `applyCreate(candidate)` por el total en el flujo de agrupación.
 
 
 

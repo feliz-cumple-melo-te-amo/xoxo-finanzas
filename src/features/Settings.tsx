@@ -456,7 +456,10 @@ export default function SettingsScreen({
             onClick={() => handleAutoConsolidate(!autoConsolidate)}
             aria-label="Activar o desactivar la agrupación automática"
             className="w-10 h-6 rounded-full relative transition-all flex-shrink-0"
-            style={{ background: autoConsolidate ? '#7C3AED' : 'var(--toggle-off)' }}
+            // style={{ background: autoConsolidate ? '#7C3AED' : 'var(--toggle-off)' }}
+            style={{ background: autoConsolidate ? '#908c96' : 'var(--toggle-off)' }}
+            disabled
+            cursor-not-allowed
           >
             <div className="absolute top-1 w-4 h-4 bg-white rounded-full transition-all" style={{ left: autoConsolidate ? 22 : 2 }} />
           </button>

@@ -218,9 +218,29 @@ describe('POST /api/v1/transactions — agrupación automática (FEAT-04)', () =
           account_id: 3,
           category: 'Comida',
           budget_type: 'want',
+          date: expect.anything(),
         }),
       }),
     );
+  });
+
+  it('does not mix movements from another account or category', async () => {
+    const { repo } = setup({ rows: [] });
+
+    await create({ account_id: 9, category: 'Transporte', budget_type: 'need' });
+
+    expect(repo.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          userId: 1,
+          type: 'expense',
+          account_id: 9,
+          category: 'Transporte',
+          budget_type: 'need',
+        }),
+      }),
+    );
+    expect(applyCreate).toHaveBeenCalledWith(1, expect.objectContaining({ account_id: 9 }));
   });
 });
 

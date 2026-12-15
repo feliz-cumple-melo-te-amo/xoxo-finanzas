@@ -67,6 +67,7 @@ describe("GET /api/v1/settings", () => {
       currency: "MXN",
       notifications_enabled: true,
       monthly_income: 15000,
+      auto_consolidate_transactions: true,
     });
     expect(userRepo.findOne).toHaveBeenCalledWith({ where: { id: 1 } });
   });
@@ -142,6 +143,30 @@ describe("PUT /api/v1/settings", () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error).toBe("Ingreso mensual inválido");
+  });
+
+  it("stores the automatic transaction grouping preference (FEAT-04)", async () => {
+    const user = {
+      ...baseUser(),
+      auto_consolidate_transactions: true,
+      save: vi.fn(),
+    };
+    const userRepo = {
+      findOne: vi.fn().mockResolvedValue(user),
+      save: vi.fn().mockResolvedValue(user),
+    };
+    getRepository.mockReturnValue(userRepo as never);
+
+    const app = buildApp(settingsRouter);
+    const res = await request(app)
+      .put("/")
+      .set("Authorization", `Bearer ${makeToken()}`)
+      .send({ auto_consolidate_transactions: false });
+
+    expect(res.status).toBe(200);
+    expect(res.body.auto_consolidate_transactions).toBe(false);
+    expect(user.auto_consolidate_transactions).toBe(false);
+    expect(userRepo.save).toHaveBeenCalledWith(user);
   });
 
   it("stores and clears the profile avatar (FEAT-03)", async () => {

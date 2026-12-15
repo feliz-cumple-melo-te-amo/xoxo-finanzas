@@ -13,6 +13,11 @@ vi.mock("../utils/logger", () => ({
   logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
 
+vi.mock("../services/email", () => ({
+  sendEmail: vi.fn().mockResolvedValue(true),
+  buildPasswordResetEmail: vi.fn(() => ({ subject: "Reset", html: "" })),
+}));
+
 import { AppDataSource } from "../config/database";
 
 const getRepository = vi.mocked(AppDataSource.getRepository);

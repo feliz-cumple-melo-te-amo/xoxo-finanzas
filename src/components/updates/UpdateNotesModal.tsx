@@ -46,7 +46,7 @@ export default function UpdateNotesModal({
         </div>
 
         <div className="flex-1 overflow-y-auto px-6 pb-2">
-          <ChangelogList />
+          <ChangelogList releases={latest ? [latest] : []} compact />
         </div>
 
         <div className="p-6 pt-4 flex flex-col sm:flex-row gap-3">
@@ -60,6 +60,7 @@ export default function UpdateNotesModal({
           <button
             onClick={onViewMore}
             className="order-1 sm:order-2 btn-primary flex-1 py-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-2"
+            style={{ color: '#FFFFFF' }}
           >
             Ver detalles <ArrowRight size={15} />
           </button>

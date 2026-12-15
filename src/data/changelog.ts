@@ -16,7 +16,7 @@ export interface Release {
 }
 
 /** Versión pública de la aplicación. */
-export const APP_VERSION = '2.2'
+export const APP_VERSION = '3.0'
 
 /** Versión actual de las notas. Al cambiarla, la modal de novedades vuelve a mostrarse. */
 export const CHANGELOG_VERSION = APP_VERSION
@@ -25,30 +25,44 @@ export const CHANGELOG: Release[] = [
   {
     version: APP_VERSION,
     date: '2026-12-14',
-    title: 'Versión 2.2: menos filas, más claridad',
+    title: 'Versión 3.0: control más claro',
     summary:
-      'Esta versión agrupa automáticamente los movimientos repetidos del mismo mes y guarda el historial de fechas de cada grupo, con la opción de desactivar la agrupación desde Configuración.',
+      'Nuevas formas de organizar tus movimientos y mejoras críticas en saldos, cobros y Compartido.',
     items: [
       {
         id: 'FEAT-04-AUTO',
         kind: 'feature',
-        title: 'Agrupación automática de movimientos repetidos',
+        title: 'Movimientos repetidos se agrupan solos',
         description:
-          'Al registrar un gasto o ingreso que coincide en nombre, cuenta, tipo, categoría y clasificación con otro del mismo mes, se suma a un solo movimiento en lugar de crear filas nuevas. Funciona también con los botones de Gastos Fijos.',
+          'Las transacciones iguales del mismo mes se combinan automáticamente y puedes desactivar esta opción en Configuración.',
       },
       {
         id: 'FEAT-04-DATES-HISTORY',
         kind: 'feature',
-        title: 'Historial de fechas de cada grupo',
+        title: 'Historial completo de cada agrupación',
         description:
-          'Los movimientos agrupados muestran un distintivo con el número de fechas acumuladas y el detalle de cada una. Al editar o eliminar se advierte que representa varios movimientos y el saldo de la cuenta se ajusta exactamente por la diferencia.',
+          'Consulta todas las fechas incluidas en un movimiento agrupado y conserva los saldos correctos al editarlo o eliminarlo.',
       },
       {
-        id: 'FEAT-04-TOGGLE',
+        id: 'FEAT-05-FIXED-EXPENSES',
         kind: 'feature',
-        title: 'Tú decides si se agrupan',
+        title: 'Gastos Fijos con un solo toque',
         description:
-          'En Configuración puedes activar o desactivar la agrupación automática en cualquier momento. Si la desactivas, los movimientos se registran por separado y siempre puedes usar la agrupación manual de Transacciones.',
+          'Crea accesos rápidos con monto, categoría y cuenta para registrar gastos frecuentes al instante.',
+      },
+      {
+        id: 'FIX-LOAN-COLLECT-BALANCE',
+        kind: 'fix',
+        title: 'Saldos de préstamos y cobros corregidos',
+        description:
+          'Otorgar un préstamo descuenta la cuenta, mientras cobrar suma el importe y reduce el pendiente sin cobros mayores al saldo.',
+      },
+      {
+        id: 'FIX-SHARED-MOBILE',
+        kind: 'fix',
+        title: 'Compartido estable y móvil mejorado',
+        description:
+          'Se resolvió el error 500 en finanzas compartidas y se mejoraron las áreas seguras y colores en móviles.',
       },
     ],
   },

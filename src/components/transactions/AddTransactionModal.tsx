@@ -244,8 +244,8 @@ export default function AddTransactionModal({ open, onClose, onAdd, transaction 
 
           {!editing && (
             <p className="text-[11px]" style={{ color: 'var(--text-3)' }}>
-              Si repites este movimiento este mes con la misma cuenta, categoría y clasificación, se
-              sumará a un solo registro con el historial de fechas.
+              Con la agrupación automática activa, si repites este movimiento este mes con la misma
+              cuenta, categoría y clasificación, se sumará a un solo registro con el historial de fechas.
             </p>
           )}
 
