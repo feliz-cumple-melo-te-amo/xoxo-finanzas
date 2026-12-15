@@ -107,10 +107,10 @@ export default function FixedExpenseButtons({
   const handleSave = async (data: FixedExpenseInput) => {
     if (editing) {
       await updateFixedExpense(editing.id, data)
-      showToast("Gasto fijo actualizado", "success")
+      showToast("Gasto rápido actualizado", "success")
     } else {
       await createFixedExpense(data)
-      showToast("Gasto fijo creado", "success")
+      showToast("Gasto rápido creado", "success")
     }
     await load()
   }
@@ -119,7 +119,7 @@ export default function FixedExpenseButtons({
     if (!window.confirm(`¿Eliminar el botón "${item.label}"?`)) return
     try {
       await deleteFixedExpense(item.id)
-      showToast("Gasto fijo eliminado", "success")
+      showToast("Gasto rápido eliminado", "success")
       await load()
     } catch (e) {
       showToast(e instanceof Error ? e.message : "Error al eliminar", "error")
@@ -237,7 +237,7 @@ export default function FixedExpenseButtons({
               className="btn-primary px-4 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
               style={{ color: "#FFFFFF" }}
             >
-              <Plus size={14} /> Crear primer gasto fijo
+              <Plus size={14} /> Crear primer gasto rápido
             </button>
           </div>
         ) : (

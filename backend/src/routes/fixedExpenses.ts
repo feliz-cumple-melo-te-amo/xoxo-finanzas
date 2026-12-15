@@ -134,7 +134,7 @@ router.put('/:id', async (req, res, next) => {
     const id = Number(req.params.id);
     const repo = AppDataSource.getRepository(FixedExpense);
     const item = await repo.findOne({ where: { id, userId } });
-    if (!item) throw new AppError('Gasto fijo no encontrado', 404);
+    if (!item) throw new AppError('Gasto rápido no encontrado', 404);
 
     const body = req.body ?? {};
     if (body.label !== undefined) {
@@ -172,7 +172,7 @@ router.delete('/:id', async (req, res, next) => {
     const id = Number(req.params.id);
     const repo = AppDataSource.getRepository(FixedExpense);
     const item = await repo.findOne({ where: { id, userId } });
-    if (!item) throw new AppError('Gasto fijo no encontrado', 404);
+    if (!item) throw new AppError('Gasto rápido no encontrado', 404);
 
     await repo.remove(item);
     logger.info(`Fixed expense ${id} deleted (user ${userId})`);

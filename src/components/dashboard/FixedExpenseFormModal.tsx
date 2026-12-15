@@ -126,7 +126,7 @@ export default function FixedExpenseFormModal({
       })
       onClose()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo guardar el gasto fijo")
+      setError(err instanceof Error ? err.message : "No se pudo guardar el gasto rápido")
     } finally {
       setSaving(false)
     }
@@ -149,14 +149,14 @@ export default function FixedExpenseFormModal({
       style={{ background: "var(--modal-backdrop)", backdropFilter: "blur(8px)" }}
       role="dialog"
       aria-modal="true"
-      aria-label={item ? "Editar gasto fijo" : "Nuevo gasto fijo"}
+      aria-label={item ? "Editar gasto rápido" : "Nuevo gasto rápido"}
     >
       <div
         className="glass animate-slide-up rounded-2xl p-5 sm:p-6 w-full max-w-lg max-h-[90dvh] overflow-y-auto"
         style={{ border: "1px solid rgba(124,58,237,0.2)" }}
       >
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-semibold">{item ? "Editar gasto fijo" : "Nuevo gasto fijo"}</h3>
+          <h3 className="text-lg font-semibold">{item ? "Editar gasto rápido" : "Nuevo gasto rápido"}</h3>
           <button onClick={onClose} style={{ color: "var(--text-3)" }} aria-label="Cerrar">
             <X size={20} />
           </button>
